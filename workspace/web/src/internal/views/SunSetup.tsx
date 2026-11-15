@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { MissionLog, PHASES, PHASE_NOTE, SERVICE_LABEL, SunMark, type SunData } from '../../components/Sun';
 import { ErrorNote, Field, Loading, patch, post, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
+import { Select } from '../../components/Select';
 
 type Milestone = { id: string; title: string; dueOn: string; completedAt: string | null; ray?: number | null; service?: string | null; deliverableId?: string | null };
 type Deliverable = { id: string; title: string; status: string };
@@ -74,7 +75,7 @@ export default function SunSetup({ projectId, milestones, contractSignedOn, core
         </section>
       )}
 
-      <section className="grid gap-px overflow-hidden border border-[var(--line)] bg-[var(--line)] xl:grid-cols-2">
+      <section className="grid gap-px border border-[var(--line)] bg-[var(--line)] xl:grid-cols-2">
         {PHASES.map((phase, p) => (
           <div key={phase} className="bg-ink p-4">
             <h3 className="mb-2 flex items-baseline justify-between"><span className="font-display text-[24px] leading-none">{phase}</span><span className="lab !text-[10px]">{PHASE_NOTE[phase]}</span></h3>
@@ -89,22 +90,22 @@ export default function SunSetup({ projectId, milestones, contractSignedOn, core
                   </span>
                   {editable ? (
                     <>
-                      <select className="field !min-h-[36px] text-[13px]" aria-label={`Ray ${n} milestone`} value={m?.id ?? ''} disabled={busy} onChange={(e) => {
+                      <Select className="field !min-h-[36px] text-[13px]" aria-label={`Ray ${n} milestone`} value={m?.id ?? ''} disabled={busy} onChange={(e) => {
                         if (e.target.value === '__new') setAdding({ ray: n, title: '', dueOn: '' });
                         else void assign(n, e.target.value);
                       }}>
                         <option value="">Not planned</option>
                         {milestones.filter((x) => x.ray == null || x.id === m?.id).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
                         <option value="__new">+ New milestone…</option>
-                      </select>
-                      <select className="field !min-h-[36px] text-[13px]" aria-label={`Ray ${n} service`} value={m?.service ?? ''} disabled={busy || !m} onChange={(e) => m && void setMilestone(m.id, { service: e.target.value || null }, 'Service set.')}>
+                      </Select>
+                      <Select className="field !min-h-[36px] text-[13px]" aria-label={`Ray ${n} service`} value={m?.service ?? ''} disabled={busy || !m} onChange={(e) => m && void setMilestone(m.id, { service: e.target.value || null }, 'Service set.')}>
                         <option value="">No service</option>
                         {SERVICES.map((s) => <option key={s} value={s}>{SERVICE_LABEL[s]}</option>)}
-                      </select>
-                      <select className="field !min-h-[36px] text-[13px]" aria-label={`Ray ${n} deliverable`} value={m?.deliverableId ?? ''} disabled={busy || !m} onChange={(e) => m && void setMilestone(m.id, { deliverableId: e.target.value || null }, e.target.value ? 'This ray now lights when that deliverable is approved.' : 'Deliverable unlinked; the ray lights when the milestone is complete.')}>
+                      </Select>
+                      <Select className="field !min-h-[36px] text-[13px]" aria-label={`Ray ${n} deliverable`} value={m?.deliverableId ?? ''} disabled={busy || !m} onChange={(e) => m && void setMilestone(m.id, { deliverableId: e.target.value || null }, e.target.value ? 'This ray now lights when that deliverable is approved.' : 'Deliverable unlinked; the ray lights when the milestone is complete.')}>
                         <option value="">Lights when milestone is done</option>
                         {(deliverables.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.title} ({d.status})</option>)}
-                      </select>
+                      </Select>
                     </>
                   ) : (
                     <span className="text-[14px] md:col-span-3">{m?.title ?? 'Not planned'}</span>

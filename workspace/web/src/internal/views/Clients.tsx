@@ -4,6 +4,7 @@ import { RiseItem, Stagger } from '../../components/motion/Motion';
 import { useAuth } from '../../lib/auth';
 import { del, ErrorNote, Field, Loading, patch, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
+import { Select } from '../../components/Select';
 
 type Client = { id: string; clientOrganizationId: string; name: string; status: string; accountManagerId: string; createdAt: string };
 
@@ -115,9 +116,9 @@ export function ClientDetail({ id }: { id: string }) {
       <PageHead eyebrow="Client" title={c.name}>
         <div className="flex flex-wrap items-center gap-3">
           {canEdit ? (
-            <select className="field !min-h-[40px] w-auto" aria-label="Status" value={c.status} onChange={(e) => void act(() => patch(`/workspace/clients/${id}`, { status: e.target.value }), 'Status updated.', client.reload)}>
+            <Select className="field !min-h-[40px] w-auto" aria-label="Status" value={c.status} onChange={(e) => void act(() => patch(`/workspace/clients/${id}`, { status: e.target.value }), 'Status updated.', client.reload)}>
               {['active', 'paused', 'archived'].map((s) => <option key={s}>{s}</option>)}
-            </select>
+            </Select>
           ) : <StatusPill value={c.status} />}
           <button className="btn btn-gold" onClick={() => void enter(c.clientOrganizationId, '#/work/projects')}>Open workspace</button>
         </div>
@@ -153,16 +154,16 @@ export function ClientDetail({ id }: { id: string }) {
                 </>
               ) : (
                 <Field label="Staff member">
-                  <select className="field" required value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>
+                  <Select className="field" required value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>
                     <option value="">Choose…</option>
                     {(staff.data ?? []).filter((s) => s.kind === 'staff').map((s) => <option key={s.userId} value={s.userId}>{s.displayName} ({s.email})</option>)}
-                  </select>
+                  </Select>
                 </Field>
               )}
               <Field label="Role">
-                <select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
+                <Select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
                   {(mode === 'client' ? CLIENT_ROLES : STAFF_ROLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
+                </Select>
               </Field>
               <button className="btn btn-gold self-start" disabled={busy}>Give access</button>
             </form>

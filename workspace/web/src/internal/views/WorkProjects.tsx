@@ -6,6 +6,7 @@ import { api } from '../../lib/api';
 import { del, ErrorNote, Field, Loading, patch, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
 import SunSetup from './SunSetup';
+import { Select } from '../../components/Select';
 
 type Project = { id: string; name: string; kind: string; status: string; progressPct: number; dueOn: string | null; summary: string; missionNo?: number | null };
 
@@ -28,9 +29,9 @@ export function WorkProjects() {
         }}>
           <Field label="Name"><input className="field" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
           <Field label="Type">
-            <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+            <Select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
               {['video', 'design', 'content', 'website', 'app', 'system', 'strategy', 'other'].map((k) => <option key={k}>{k}</option>)}
-            </select>
+            </Select>
           </Field>
           <Field label="Summary"><textarea className="field min-h-[80px]" value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} /></Field>
           <Field label="Due"><input className="field" type="date" value={f.dueOn} onChange={(e) => setF({ ...f, dueOn: e.target.value })} /></Field>
@@ -96,9 +97,9 @@ export function ProjectDetail({ id }: { id: string }) {
         <div className="flex items-center gap-3">
           <span className="text-[13px] text-muted">{p.progressPct}% · due {shortDate(p.dueOn)}</span>
           {can('update:project') ? (
-            <select className="field !min-h-[40px] w-auto" aria-label="Status" value={p.status} onChange={(e) => void act(() => patch(`/workspace/projects/${id}`, { status: e.target.value }), 'Status updated.', proj.reload)}>
+            <Select className="field !min-h-[40px] w-auto" aria-label="Status" value={p.status} onChange={(e) => void act(() => patch(`/workspace/projects/${id}`, { status: e.target.value }), 'Status updated.', proj.reload)}>
               {['on-track', 'in-review', 'waiting', 'complete'].map((s) => <option key={s}>{s}</option>)}
-            </select>
+            </Select>
           ) : <StatusPill value={p.status} />}
         </div>
       </PageHead>
@@ -141,9 +142,9 @@ function Plan({ p, reload }: { p: Detail; reload: () => Promise<void> }) {
             <li key={ph.id} className="flex items-center justify-between gap-3 border-b border-[var(--line)] py-3 text-[14.5px]">
               <span>{ph.name}</span>
               {can('manage:milestone') ? (
-                <select className="field !min-h-[34px] w-auto text-[13px]" aria-label={`${ph.name} status`} value={ph.status} onChange={(e) => void act(() => patch(`/workspace/projects/phases/${ph.id}`, { status: e.target.value }), 'Phase updated.', reload)}>
+                <Select className="field !min-h-[34px] w-auto text-[13px]" aria-label={`${ph.name} status`} value={ph.status} onChange={(e) => void act(() => patch(`/workspace/projects/phases/${ph.id}`, { status: e.target.value }), 'Phase updated.', reload)}>
                   {['next', 'active', 'done'].map((s) => <option key={s}>{s}</option>)}
-                </select>
+                </Select>
               ) : <StatusPill value={ph.status} />}
             </li>
           ))}
@@ -200,8 +201,8 @@ function Plan({ p, reload }: { p: Detail; reload: () => Promise<void> }) {
         {can('create:task') && (
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void act(() => post(`/workspace/projects/${p.id}/tasks`, { title: task.title.trim(), clientVisible: task.clientVisible, ...(task.phaseId ? { phaseId: task.phaseId } : {}), ...(task.ownerUserId ? { ownerUserId: task.ownerUserId } : {}), ...(task.dueOn ? { dueOn: task.dueOn } : {}) }), 'Task added.', async () => { setTask({ title: '', phaseId: '', ownerUserId: '', dueOn: '', clientVisible: true }); await reload(); }); }}>
             <div className="sm:col-span-2"><input className="field" placeholder="New task" value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} required /></div>
-            <select className="field" aria-label="Phase" value={task.phaseId} onChange={(e) => setTask({ ...task, phaseId: e.target.value })}><option value="">No phase</option>{p.phases.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-            <select className="field" aria-label="Owner" value={task.ownerUserId} onChange={(e) => setTask({ ...task, ownerUserId: e.target.value })}><option value="">Unassigned</option>{p.team.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select>
+            <Select className="field" aria-label="Phase" value={task.phaseId} onChange={(e) => setTask({ ...task, phaseId: e.target.value })}><option value="">No phase</option>{p.phases.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+            <Select className="field" aria-label="Owner" value={task.ownerUserId} onChange={(e) => setTask({ ...task, ownerUserId: e.target.value })}><option value="">Unassigned</option>{p.team.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</Select>
             <input className="field" type="date" aria-label="Due" value={task.dueOn} onChange={(e) => setTask({ ...task, dueOn: e.target.value })} />
             <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={task.clientVisible} onChange={(e) => setTask({ ...task, clientVisible: e.target.checked })} /> Visible to the client</label>
             <div><button className="btn btn-line" disabled={busy}>Add task</button></div>
@@ -233,10 +234,10 @@ function Team({ p, reload }: { p: Detail; reload: () => Promise<void> }) {
       </ul>
       {can('manage_team:project') && (
         <form className="grid gap-3 border-t border-[var(--line)] pt-5 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); void act(() => post(`/workspace/projects/${p.id}/team`, { userId, memberRole: role.trim() }), 'Added to the project.', async () => { setUserId(''); setRole(''); await reload(); }); }}>
-          <select className="field" aria-label="Person" required value={userId} onChange={(e) => setUserId(e.target.value)}>
+          <Select className="field" aria-label="Person" required value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">Add a person…</option>
             {(people.data ?? []).filter((m) => !onTeam.has(m.userId)).map((m) => <option key={m.userId} value={m.userId}>{m.displayName} · {m.kind === 'staff' ? 'AURIC' : 'Client'}</option>)}
-          </select>
+          </Select>
           <input className="field" placeholder="Role on this project" required value={role} onChange={(e) => setRole(e.target.value)} />
           <button className="btn btn-line" disabled={busy}>Add</button>
           {people.error && <p className="text-[13px] text-gold sm:col-span-3">{people.error}</p>}

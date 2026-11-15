@@ -5,6 +5,7 @@ import { CountUp, RiseItem, Stagger } from '../../components/motion/Motion';
 const TYPE_ICON: Record<string, string> = { revision: 'deliverables', new_task: 'plus', extra_service: 'sun', support: 'support' };
 import { ErrorNote, Field, Loading, label, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
+import { Select } from '../../components/Select';
 
 type Req = {
   id: string; projectId: string; type: string; title: string; details: string; priority: string; status: string;
@@ -133,10 +134,10 @@ function Detail({ r, project, reload }: { r: Req; project: string; reload: () =>
             </div>
             {gated && <p className="text-[12.5px] text-gold">Work cannot start until the scope decision is approved.</p>}
             <Field label="Owner">
-              <select className="field" value={d.ownerUserId ?? ''} disabled={busy} onChange={(e) => void run('assign', { ownerUserId: e.target.value || null }, 'Owner updated.')}>
+              <Select className="field" value={d.ownerUserId ?? ''} disabled={busy} onChange={(e) => void run('assign', { ownerUserId: e.target.value || null }, 'Owner updated.')}>
                 <option value="">Unassigned</option>
                 {(people.data ?? []).filter((m) => m.kind === 'staff').map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}
-              </select>
+              </Select>
             </Field>
           </section>
         )}

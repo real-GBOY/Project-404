@@ -7,6 +7,7 @@ import { Avatar, AvatarStack, EASE, Empty, Icon, PageHead, Ring, Tag, View } fro
 import { Phases, Timeline } from './parts';
 import { ProgressRing, RiseItem, Stagger } from '../components/motion/Motion';
 import { ThreadView } from './Messages';
+import { Select } from '../components/Select';
 
 /* ── List ──────────────────────────────────────────────────────────────── */
 
@@ -262,13 +263,13 @@ export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
         </a>
         <label className="flex items-center gap-2">
           <span className="lab !text-[10px]">Switch</span>
-          <select value={p.id} onChange={(e) => go(`#/projects/${e.target.value}/${current}`)} className="field !min-h-[36px] !w-auto !py-1 pr-8 text-[13.5px]">
+          <Select value={p.id} onChange={(e) => go(`#/projects/${e.target.value}/${current}`)} className="field !min-h-[36px] !w-auto !py-1 pr-8 text-[13.5px]">
             {PROJECTS.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 

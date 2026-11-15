@@ -13,6 +13,7 @@ import WorkDeliverables from './views/WorkDeliverables';
 import WorkUpdates from './views/WorkUpdates';
 import { InternalContext, type Internal } from './context';
 import { playCurtain } from '../components/motion/Motion';
+import { Select } from '../components/Select';
 
 /*
  * The internal AURIC experience. Same app, same design system, different job: AURIC staff manage clients,
@@ -128,10 +129,10 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
               {others.length > 0 && (
                 <label className="hidden flex-col gap-1 px-3 lg:flex">
                   <span className="lab !text-[9.5px]">Switch workspace</span>
-                  <select className="field !min-h-[38px] text-[13.5px]" disabled={switching} value="" onChange={(e) => e.target.value && void enter(e.target.value)}>
+                  <Select className="field !min-h-[38px] text-[13.5px]" disabled={switching} value="" onChange={(e) => e.target.value && void enter(e.target.value)}>
                     <option value="">{ctx.organizationName}</option>
                     {others.map((o) => <option key={o.organizationId} value={o.organizationId}>{o.name}</option>)}
-                  </select>
+                  </Select>
                 </label>
               )}
               <button onClick={() => void signOut()} className="flex h-11 items-center justify-center gap-3 rounded-[4px] text-[14px] text-muted transition-colors hover:bg-surface hover:text-cream lg:justify-start lg:px-3">

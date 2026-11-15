@@ -4,6 +4,7 @@ import { day } from '../lib/format';
 import { go, projectById, useStore } from '../lib/store';
 import { Avatar, Empty, Icon, PageHead, Sheet, SheetHead, Tag } from '../components/ui';
 import { CountUp, RiseItem, Stagger } from '../components/motion/Motion';
+import { Select } from '../components/Select';
 
 const TYPES: { t: RequestType; d: string }[] = [
   { t: 'Revision', d: 'Change something we made' },
@@ -160,13 +161,13 @@ function Compose({ onClose, project }: { onClose: () => void; project?: string }
       <div className="flex flex-col gap-7 px-5 py-6 md:px-7">
         <label className="flex flex-col gap-2">
           <span className="lab">Project</span>
-          <select className="field" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <Select className="field" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
             {active.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <fieldset className="flex flex-col gap-2">

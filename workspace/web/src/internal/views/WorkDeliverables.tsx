@@ -5,6 +5,7 @@ import { RiseItem, Stagger } from '../../components/motion/Motion';
 const KIND_ICON: Record<string, string> = { video: 'play', design: 'deliverables', document: 'requests', build: 'projects', other: 'deliverables' };
 import { ErrorNote, Field, Loading, label, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
+import { Select } from '../../components/Select';
 
 type Del = {
   id: string; projectId: string; title: string; kind: string; status: string; currentVersion: number; publishedAt: string | null;
@@ -33,9 +34,9 @@ export default function WorkDeliverables({ id }: { id?: string }) {
           e.preventDefault();
           void act(() => post('/workspace/deliverables', { projectId: f.projectId, title: f.title.trim(), kind: f.kind, ...(f.url ? { firstVersion: { externalUrl: f.url.trim(), note: f.note.trim() } } : {}) }), 'Saved as a draft. The client cannot see it until you publish.', async () => { setOpen(false); setF({ projectId: '', title: '', kind: 'video', url: '', note: '' }); await list.reload(); });
         }}>
-          <Field label="Project"><select className="field" required value={f.projectId} onChange={(e) => setF({ ...f, projectId: e.target.value })}><option value="">Choose…</option>{(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+          <Field label="Project"><Select className="field" required value={f.projectId} onChange={(e) => setF({ ...f, projectId: e.target.value })}><option value="">Choose…</option>{(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
           <Field label="Title"><input className="field" required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
-          <Field label="Type"><select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{['video', 'design', 'document', 'build', 'other'].map((k) => <option key={k}>{k}</option>)}</select></Field>
+          <Field label="Type"><Select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{['video', 'design', 'document', 'build', 'other'].map((k) => <option key={k}>{k}</option>)}</Select></Field>
           <Field label="Link to the work" hint="Required before it can be published."><input className="field" type="url" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://" /></Field>
           <div className="md:col-span-2"><Field label="What changed in this version"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field></div>
           <div><button className="btn btn-gold" disabled={busy || !f.projectId || !f.title.trim()}>Save draft</button></div>

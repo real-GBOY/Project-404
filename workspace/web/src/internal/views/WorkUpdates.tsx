@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Empty, PageHead } from '../../components/ui';
 import { ErrorNote, Field, Loading, patch, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
+import { Select } from '../../components/Select';
 
 type Upd = { id: string; projectId: string; title: string; body: string; publishedAt: string | null; createdAt: string };
 type Project = { id: string; name: string };
@@ -21,7 +22,7 @@ export default function WorkUpdates() {
       <PageHead eyebrow="To the client" title="Updates" />
       {can('create:update') && (
         <form className="panel mb-8 grid gap-4 p-5 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void act(() => post('/workspace/updates', { projectId: f.projectId, title: f.title.trim(), body: f.body.trim() }), 'Saved as a draft. Publish it when it is ready for the client.', async () => { setF({ projectId: '', title: '', body: '' }); await list.reload(); }); }}>
-          <Field label="Project"><select className="field" required value={f.projectId} onChange={(e) => setF({ ...f, projectId: e.target.value })}><option value="">Choose…</option>{(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+          <Field label="Project"><Select className="field" required value={f.projectId} onChange={(e) => setF({ ...f, projectId: e.target.value })}><option value="">Choose…</option>{(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
           <Field label="Title"><input className="field" required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
           <div className="md:col-span-2"><Field label="Update"><textarea className="field min-h-[110px]" required value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field></div>
           <div><button className="btn btn-gold" disabled={busy || !f.projectId || !f.title.trim() || !f.body.trim()}>Save draft</button></div>

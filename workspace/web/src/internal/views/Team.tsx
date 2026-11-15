@@ -3,6 +3,7 @@ import { PageHead } from '../../components/ui';
 import { RiseItem, Stagger } from '../../components/motion/Motion';
 import { ErrorNote, Field, Loading, post, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
+import { Select } from '../../components/Select';
 
 type Person = { userId: string; email: string; displayName: string; kind: string; roles: string[] };
 
@@ -44,7 +45,7 @@ export default function Team() {
               <Field label="Name"><input className="field" required value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></Field>
               <Field label="Email"><input className="field" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
               <Field label="Initial password" hint="At least 12 characters. Share it with them directly."><input className="field" type="text" autoComplete="off" minLength={12} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
-              <Field label="Role"><select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+              <Field label="Role"><Select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
               <button className="btn btn-gold self-start" disabled={busy}>Add staff member</button>
             </form>
           </section>
