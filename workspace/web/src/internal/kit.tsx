@@ -1,0 +1,110 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { api, ApiError } from '../lib/api';
+
+/* Small helpers shared by the internal (AURIC) screens. */
+
+export type Ctx = { organizationId: string; organizationName: string; kind: 'internal' | 'client'; isStaff: boolean };
+
+export function useLoad<T>(path: string | null) {
+  const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: path !== null });
+  const seq = useRef(0);
+  const load = useCallback(async () => {
+    if (path === null) return;
+    const mine = ++seq.current;
+    try {
+      const data = await api<T>(path);
+      if (mine === seq.current) setState({ data, error: null, loading: false });
+    } catch (e) {
+      if (mine === seq.current) setState((p) => ({ data: p.data, error: e instanceof ApiError ? e.message : 'Could not load this.', loading: false }));
+    }
+  }, [path]);
+  useEffect(() => {
+    setState((p) => ({ ...p, loading: path !== null }));
+    void load();
+  }, [load, path]);
+  return { ...state, reload: load };
+}
+
+const ToastCtx = createContext<(text: string) => void>(() => undefined);
+export const ToastProvider = ToastCtx.Provider;
+export const useToast = () => useContext(ToastCtx);
+
+/** Run a mutation: toast the outcome (success text, or the server's reason), then call `after`. */
+export function useAct() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const act = useCallback(
+    async (fn: () => Promise<unknown>, ok: string, after?: () => void | Promise<void>) => {
+      setBusy(true);
+      try {
+        await fn();
+        toast(ok);
+        await after?.();
+        return true;
+      } catch (e) {
+        toast(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [toast],
+  );
+  return { act, busy };
+}
+
+export const post = (path: string, body?: unknown) => api(path, { method: 'POST', ...(body !== undefined ? { body } : {}) });
+export const patch = (path: string, body: unknown) => api(path, { method: 'PATCH', body });
+export const del = (path: string) => api(path, { method: 'DELETE' });
+
+export function Loading({ what = 'Loading' }: { what?: string }) {
+  return (
+    <p className="lab py-10" role="status">
+      {what}…
+    </p>
+  );
+}
+
+export function ErrorNote({ message, retry }: { message: string; retry?: () => void }) {
+  return (
+    <div className="panel flex flex-col items-start gap-3 p-5" role="alert">
+      <p className="text-[14.5px] text-gold">{message}</p>
+      {retry && (
+        <button className="btn btn-line !min-h-[36px]" onClick={retry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <label className="flex flex-col gap-2">
+      <span className="lab">{label}</span>
+      {children}
+      {hint && <span className="text-[12px] text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function shortDate(v?: string | null) {
+  if (!v) return '—';
+  const [y, m, d] = v.slice(0, 10).split('-').map(Number);
+  return `${d} ${MONTHS[(m ?? 1) - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ''}`;
+}
+
+export const label = (s: string) => s.replace(/[_-]/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+export function StatusPill({ value }: { value: string }) {
+  const tone =
+    ['done', 'approved', 'complete', 'active', 'published'].includes(value)
+      ? 'text-ok'
+      : ['awaiting', 'in_review', 'in-review', 'pending', 'awaiting_client', 'draft', 'paused'].includes(value)
+        ? 'text-cream'
+        : ['in_progress', 'in-progress', 'on-track', 'changes'].includes(value)
+          ? 'text-gold'
+          : 'text-muted';
+  return <span className={`tag ${tone}`}>{label(value)}</span>;
+}

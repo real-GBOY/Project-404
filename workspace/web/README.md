@@ -30,6 +30,20 @@ npm run typecheck
 | **Messages** | One conversation per project (Core messaging), shared by the project's AURIC team and the client's contacts; refreshes every few seconds |
 | **Notifications** | Bell in the top bar: recent project activity by other people, marked read on this device |
 
+## The internal AURIC portal
+
+The same app serves AURIC staff. After sign-in `GET /workspace/context` says whether the person is staff and
+which organization they are in, and the app shows the matching experience (`src/internal/`). Permissions come
+from `/me`; the API enforces them and the UI only hides what would be refused.
+
+| Where | Screens |
+|---|---|
+| **In AURIC's own organization** | **Directory** (every client's projects, progress, open requests, awaiting review), **Clients** (registry, onboard a client, people with access and their roles, status, private notes) |
+| **Inside a client's organization** (via Open workspace, a directory row, or the workspace switcher) | **Projects** (create, status, phases, milestones, tasks with an internal-only flag, project team, activity feed including internal entries, the shared conversation), **Requests** (triage scope, record approval or refusal, move through statuses, assign an owner, history), **Deliverables** (drafts, versions, publish, client decisions), **Updates** (draft, edit, publish) |
+
+Switching organization uses Core's token refresh, so a staff member only ever sees clients they were given
+access to. Private notes live only in AURIC's organization and are not reachable from a client workspace.
+
 ## Responsive
 
 - **Desktop (1024px and up):** full sidebar with labels; two-column overview from 1280px.

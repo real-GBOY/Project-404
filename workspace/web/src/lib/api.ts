@@ -144,3 +144,17 @@ export async function logout() {
 export async function whoAmI(): Promise<{ permissions: string[] }> {
   return api('/me');
 }
+
+/** Switch the active organization (a staff member moving between AURIC and a client's workspace). */
+export async function switchOrganization(organizationId: string): Promise<void> {
+  const s = readSession();
+  if (!s) throw new ApiError(401, 'auth.unauthenticated', 'Not signed in');
+  const r = await raw('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: s.refreshToken, organizationId }) });
+  writeSession({
+    ...s,
+    accessToken: r.tokens.accessToken,
+    refreshToken: r.tokens.refreshToken,
+    organizationId,
+    organizationName: s.organizations.find((o) => o.organizationId === organizationId)?.name ?? null,
+  });
+}

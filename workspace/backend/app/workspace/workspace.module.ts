@@ -14,7 +14,7 @@ import { RequestsService } from "./requests/requests.service.js";
 import { DeliverablesService } from "./deliverables/deliverables.service.js";
 import { UpdatesService } from "./updates/updates.service.js";
 import { NotesService } from "./notes/notes.service.js";
-import { ClientsController, DirectoryController, NotesController } from "./api/staff.controllers.js";
+import { ClientsController, ContextController, DirectoryController, MembersController, NotesController } from "./api/staff.controllers.js";
 import {
   DeliverablesController,
   ProjectsController,
@@ -27,6 +27,8 @@ import {
   imports: [AuditModule, EventsModule, IdentityModule, OrganizationsModule, RbacModule, MessagingModule],
   controllers: [
     ClientsController,
+    ContextController,
+    MembersController,
     DirectoryController,
     NotesController,
     ProjectsController,

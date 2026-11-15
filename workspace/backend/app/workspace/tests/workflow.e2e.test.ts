@@ -138,6 +138,21 @@ describe.skipIf(!hasWorkspaceTestDb)("workspace workflow over HTTP", () => {
     expect(r2.status).toBeGreaterThanOrEqual(400);
   });
 
+  it("tells each person what they are looking at, and lists who can join a project team", async () => {
+    const admin = await call("GET", "/workspace/context", tokens.admin);
+    expect(admin.json).toMatchObject({ kind: "internal", isStaff: true, organizationName: "AURIC" });
+    expect((await call("GET", "/workspace/context", tokens.pmAcme)).json).toMatchObject({ kind: "client", isStaff: true, organizationName: "Acme" });
+    expect((await call("GET", "/workspace/context", tokens.acme)).json).toMatchObject({ kind: "client", isStaff: false });
+
+    const members = await call("GET", "/workspace/members", tokens.pmAcme);
+    expect(members.status).toBe(200);
+    const byEmail = Object.fromEntries(members.json.map((m: Json) => [m.email, m]));
+    expect(byEmail[email("pm")]).toMatchObject({ kind: "staff", roles: ["project_manager"] });
+    expect(byEmail[email("acmeAdmin")]).toMatchObject({ kind: "client", roles: ["client_admin"] });
+    expect(members.json.some((m: Json) => m.email === email("globexAdmin"))).toBe(false);
+    expect((await call("GET", "/workspace/members", tokens.acme)).status).toBe(403);
+  });
+
   it("lets staff run a project that the client sees only as published", async () => {
     const p = await call("POST", "/workspace/projects", tokens.pmAcme, { name: "Brand film", kind: "video", summary: "A 60s film", objectives: ["Launch"], dueOn: "2027-03-01" });
     expect(p.status, JSON.stringify(p.json)).toBe(201);

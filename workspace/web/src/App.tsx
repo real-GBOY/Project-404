@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Shell from './components/Shell';
 import { View } from './components/ui';
 import { StoreProvider, useRoute, useStore, type Route } from './lib/store';
 import { AuthProvider, useAuth } from './lib/auth';
 import SignIn from './views/SignIn';
+import InternalApp from './internal/InternalApp';
+import { api } from './lib/api';
+import type { Ctx } from './internal/kit';
 import Overview from './views/Overview';
 import { ProjectDetail, ProjectList } from './views/Projects';
 import Requests from './views/Requests';
@@ -73,9 +76,49 @@ function Routed() {
   );
 }
 
+/** Decide which experience this person gets: AURIC staff see the internal portal, everyone else the client portal. */
 function Gate() {
-  const { session } = useAuth();
+  const { session, signOut } = useAuth();
+  const orgId = session?.organizationId ?? null;
+  const [who, setWho] = useState<{ ctx: Ctx; permissions: string[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!session) return;
+    let live = true;
+    setWho(null);
+    setFailed(false);
+    Promise.all([api<Ctx>('/workspace/context'), api<{ permissions: string[] }>('/me')])
+      .then(([ctx, me]) => live && setWho({ ctx, permissions: me.permissions }))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [session, orgId, tick]);
+
   if (!session) return <SignIn />;
+  if (failed) {
+    return (
+      <main className="grid min-h-screen place-items-center px-5 text-center">
+        <div className="flex max-w-[360px] flex-col items-center gap-4">
+          <p className="copy">We could not open your workspace.</p>
+          <div className="flex gap-2">
+            <button className="btn btn-gold" onClick={() => setTick((t) => t + 1)}>Try again</button>
+            <button className="btn btn-line" onClick={() => void signOut()}>Sign out</button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  if (!who) {
+    return (
+      <main className="grid min-h-screen place-items-center">
+        <p className="lab" role="status">Opening your workspace…</p>
+      </main>
+    );
+  }
+  if (who.ctx.isStaff) return <InternalApp key={who.ctx.organizationId} ctx={who.ctx} permissions={who.permissions} />;
   return (
     <StoreProvider>
       <Routed />

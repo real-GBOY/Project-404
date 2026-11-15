@@ -40,6 +40,37 @@ export class ClientsService {
     return r.rows[0]?.v === true;
   }
 
+  /** What the signed-in person is looking at: the internal AURIC organization or a client's, and whether they are staff. */
+  async context(userId: string) {
+    const org = currentOrg();
+    const row = await runAsSystem(async () => {
+      const r = await sql<{ name: string; kind: string | null; staff: boolean }>`
+        select o.name, o.settings ->> 'workspaceKind' as kind, workspace_is_staff(${userId}) as staff
+          from organizations o where o.id = ${org}`.execute(currentExecutor());
+      return r.rows[0];
+    });
+    if (!row) throw NotFound("workspace.org_not_found", "Organization not found.");
+    return { organizationId: org, organizationName: row.name, kind: row.kind === "internal" ? "internal" : "client", isStaff: row.staff };
+  }
+
+  /** People with access to the current organization and their Workspace roles (for assigning a project team). */
+  async organizationMembers() {
+    const org = currentOrg();
+    return runAsSystem(async () => {
+      const rows = await sql<{ user_id: string; email: string; display_name: string | null; staff: boolean; roles: string[] }>`
+        select m.user_id, u.email, u.display_name, workspace_is_staff(m.user_id) as staff,
+               coalesce(array_agg(r.key) filter (where r.key = any(${WORKSPACE_ROLES.map((x) => x.key)})), '{}') as roles
+          from organization_members m
+          join users u on u.id = m.user_id
+          left join user_roles ur on ur.user_id = m.user_id and ur.organization_id = m.organization_id
+          left join roles r on r.id = ur.role_id
+         where m.organization_id = ${org}
+         group by m.user_id, u.email, u.display_name
+         order by u.email`.execute(currentExecutor());
+      return rows.rows.map((r) => ({ userId: r.user_id, email: r.email, displayName: r.display_name ?? r.email, kind: r.staff ? "staff" : "client", roles: r.roles }));
+    });
+  }
+
   async list() {
     const rows = await readInTenant(() =>
       workspaceDb().selectFrom("workspace_clients").selectAll().orderBy("name").execute(),

@@ -21,6 +21,35 @@ import {
   type UpdateClientBody,
 } from "../validation/schemas.js";
 
+/** Who am I looking at: the internal organization or a client's? Open to any signed-in member. */
+@ApiTags("workspace")
+@ApiBearerAuth("access-token")
+@UseGuards(JwtAuthGuard)
+@Controller("workspace/context")
+export class ContextController {
+  constructor(private readonly clients: ClientsService) {}
+
+  @Get()
+  get(@CurrentUser() u: Principal) {
+    return this.clients.context(u.userId);
+  }
+}
+
+/** The people in the current organization, for assigning a project team. */
+@ApiTags("workspace · projects")
+@ApiBearerAuth("access-token")
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@Controller("workspace/members")
+export class MembersController {
+  constructor(private readonly clients: ClientsService) {}
+
+  @Get()
+  @RequirePermission("manage_team", "project")
+  list() {
+    return this.clients.organizationMembers();
+  }
+}
+
 /** AURIC-only endpoints. They act in the internal AURIC organization (the caller's active tenant). */
 @ApiTags("workspace · internal")
 @ApiBearerAuth("access-token")

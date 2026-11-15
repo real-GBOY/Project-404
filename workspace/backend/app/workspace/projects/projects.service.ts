@@ -78,13 +78,15 @@ export class ProjectsService {
     );
   }
 
-  /** Progress as the caller can see it: manual override, else share of visible tasks completed. */
+  /** Progress: manual override, else the share of client-visible tasks completed. */
   private async progress(projectId: string, manual: number | null): Promise<number> {
     if (manual !== null) return manual;
     const r = await workspaceDb()
       .selectFrom("workspace_tasks")
       .select([sql<string>`count(*)`.as("total"), sql<string>`count(completed_at)`.as("done")])
       .where("project_id", "=", projectId)
+      // Progress is what the client is shown, so internal-only tasks never count (staff and client see the same figure).
+      .where("client_visible", "=", true)
       .executeTakeFirstOrThrow();
     const total = Number(r.total);
     return total === 0 ? 0 : Math.round((100 * Number(r.done)) / total);
