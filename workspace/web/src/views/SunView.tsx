@@ -51,7 +51,9 @@ export default function SunView() {
 
           <section key={current.projectId} className="mb-8 grid items-center gap-8 border-y border-[var(--line)] py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="flex flex-col items-center gap-4">
-              <SunMark sun={current} size={320} labels />
+              <div className="sun-stage" style={{ ['--sun-light' as string]: String(0.05 + 0.2 * (current.raysLit / 12) + (current.coreLit ? 0.03 : 0)) }}>
+                <SunMark sun={current} size={320} labels />
+              </div>
               <div className="grid w-full max-w-[320px] grid-cols-4 text-center">
                 {(['Dawn', 'Rise', 'Noon', 'Radiate'] as const).map((p) => {
                   const lit = current.rays.filter((r) => r.phase === p && r.lit).length;

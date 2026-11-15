@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 /*
  * The Client Sun. Every client project is a sun: the core lights the day the contract is signed, and twelve
@@ -63,8 +63,64 @@ export function SunMark({
 }) {
   const byRay = new Map(sun.rays.map((r) => [r.ray, r]));
   const c = 100;
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const litCount = sun.rays.filter((r) => r.lit).length;
+  // Sunlight grows with the sun: a faint warmth once the core is lit, full light when all twelve rays are.
+  const light = (sun.coreLit ? 0.22 : 0) + 0.78 * (litCount / 12);
+  const complete = sun.coreLit && litCount === 12;
   return (
-    <svg viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={`${sun.rays.filter((r) => r.lit).length} of 12 rays lit`}>
+    <svg
+      viewBox="0 0 200 200"
+      width={size}
+      height={size}
+      overflow="visible"
+      role="img"
+      aria-label={`${litCount} of 12 rays lit`}
+    >
+      <defs>
+        <radialGradient id={`halo${id}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#E6B545" stopOpacity="0.55" />
+          <stop offset="28%" stopColor="#DCA733" stopOpacity="0.22" />
+          <stop offset="62%" stopColor="#DCA733" stopOpacity="0.06" />
+          <stop offset="100%" stopColor="#DCA733" stopOpacity="0" />
+        </radialGradient>
+        {/* A beam is brightest at the ray and fades into the dark */}
+        <linearGradient id={`beam${id}`} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stopColor="#E6B545" stopOpacity="0.38" />
+          <stop offset="55%" stopColor="#DCA733" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#DCA733" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* Sunlight: the halo, its strength set by how much of the sun is lit */}
+      {light > 0 && (
+        <g style={{ opacity: light }}>
+          <g className={animate ? `sunlight${complete ? ' sunlight-full' : ''}` : undefined}>
+            <circle cx={c} cy={c} r={complete ? 150 : 128} fill={`url(#halo${id})`} />
+          </g>
+        </g>
+      )}
+
+      {/* Light beams from every lit ray */}
+      {Array.from({ length: 12 }, (_, i) => {
+        const r = byRay.get(i + 1);
+        if (!r?.lit) return null;
+        const w = r.long ? 9 : 7;
+        const top = c - 34 - (r.long ? 50 : 36);
+        const reach = r.long ? 74 : 58;
+        return (
+          <polygon
+            key={`beam${i}`}
+            points={`${c - w / 2},${top + 2} ${c + w / 2},${top + 2} ${c + w * 1.9},${top - reach} ${c - w * 1.9},${top - reach}`}
+            fill={`url(#beam${id})`}
+            transform={`rotate(${i * 30} ${c} ${c})`}
+            className={animate ? 'beam-lit' : undefined}
+            style={animate ? { animationDelay: `${300 + i * 90}ms` } : undefined}
+            aria-hidden="true"
+          />
+        );
+      })}
+
       {labels && (
         <>
           <circle cx={c} cy={c} r={96} fill="none" stroke="var(--line)" strokeWidth={0.6} />

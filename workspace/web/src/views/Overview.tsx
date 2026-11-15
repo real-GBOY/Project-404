@@ -233,7 +233,9 @@ function SunNow() {
   if (!sun) return null;
   return (
     <a href="#/sun" className="group mb-6 grid items-center gap-6 border-y border-[var(--line)] py-6 transition-colors hover:border-[var(--line-strong)] md:grid-cols-[auto_minmax(0,1fr)]">
-      <SunMark sun={sun} size={168} />
+      <div className="sun-stage" style={{ ['--sun-light' as string]: String(0.04 + 0.16 * (sun.raysLit / 12)) }}>
+        <SunMark sun={sun} size={168} />
+      </div>
       <div>
         <MissionLog sun={sun} />
         <span className="lab mt-3 inline-block transition-colors group-hover:!text-gold">Open Sun View →</span>

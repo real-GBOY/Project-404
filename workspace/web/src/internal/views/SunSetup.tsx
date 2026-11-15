@@ -51,7 +51,9 @@ export default function SunSetup({ projectId, milestones, contractSignedOn, core
   return (
     <div className="flex flex-col gap-8">
       <section className="grid items-center gap-8 border-y border-[var(--line)] py-6 lg:grid-cols-[auto_minmax(0,1fr)]">
-        <SunMark sun={sun.data} size={240} labels />
+        <div className="sun-stage" style={{ ['--sun-light' as string]: String(0.05 + 0.2 * (sun.data.raysLit / 12)) }}>
+          <SunMark sun={sun.data} size={240} labels />
+        </div>
         <MissionLog sun={sun.data} />
       </section>
 

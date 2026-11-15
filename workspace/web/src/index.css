@@ -284,3 +284,58 @@
 .core-lit {
   animation: core-ignite 360ms steps(4, end) both;
 }
+
+/* Sunlight. The light arrives after the rays, in the same four stepped frames; a completed sun then breathes
+   slowly, again in steps, so it reads as a signal holding steady rather than a soft glow pulsing. */
+@keyframes sunlight-arrive {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.sunlight {
+  transform-origin: 100px 100px;
+  transform-box: view-box;
+  animation: sunlight-arrive 720ms steps(4, end) 200ms both;
+}
+@keyframes sunlight-breathe {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.35);
+  }
+}
+.sunlight-full circle {
+  animation: sunlight-breathe 4.8s steps(4, jump-none) 1.2s infinite;
+}
+@keyframes beam-arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.beam-lit {
+  animation: beam-arrive 560ms steps(4, end) both;
+}
+
+/* A lit sun lights the space around it: used behind the Sun View and the AURIC sun in Mission Control. */
+.sun-stage {
+  position: relative;
+  isolation: isolate;
+}
+.sun-stage::before {
+  content: '';
+  position: absolute;
+  inset: -8%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(220, 167, 51, var(--sun-light, 0.12)), rgba(220, 167, 51, 0) 72%);
+}

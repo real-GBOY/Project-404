@@ -46,6 +46,12 @@ export default function Directory() {
           <section className="mb-8 grid items-center gap-8 border-y border-[var(--line)] py-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <div className="relative mx-auto w-full max-w-[560px]">
               <svg viewBox={`0 0 ${size} ${size}`} className="h-auto w-full" role="img" aria-label="Clients orbiting the AURIC sun">
+                <defs>
+                  <radialGradient id="dotlight">
+                    <stop offset="0%" stopColor="#E6B545" stopOpacity="0.5" />
+                    <stop offset="100%" stopColor="#DCA733" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
                 {clients.map((cl, i) => {
                   const r = 92 + ringGap * (i + 0.6);
                   return (
@@ -62,6 +68,7 @@ export default function Directory() {
                         return (
                           <g key={row.id} className="cursor-pointer" onMouseEnter={() => setHover(row)} onFocus={() => setHover(row)} onClick={() => void enter(row.clientOrganizationId, `#/work/projects/${row.projectId}`)} tabIndex={0} role="button" aria-label={`${mission(row)}, ${row.raysLit} of 12 rays lit`}>
                             <circle cx={x} cy={y} r={16} fill="transparent" />
+                            {row.sunComplete && <circle cx={x} cy={y} r={15} fill="url(#dotlight)" />}
                             <circle cx={x} cy={y} r={row.sunComplete ? 6.5 : 6} fill={row.sunComplete ? 'var(--gold)' : 'var(--ink)'} stroke={row.sunComplete ? 'var(--gold)' : on ? 'var(--gold)' : 'var(--cream)'} strokeWidth={1.2} />
                           </g>
                         );
@@ -70,8 +77,11 @@ export default function Directory() {
                   );
                 })}
               </svg>
+              {/* AURIC's own sun, lighting the system: warmer the more client suns are lit */}
               <div className="pointer-events-none absolute inset-0 grid place-items-center text-gold">
-                <AuricMark size={110} />
+                <div className="sun-stage grid h-[240px] w-[240px] place-items-center" style={{ ['--sun-light' as string]: String(0.26 + 0.14 * (rows.length ? lit / rows.length : 0)) }}>
+                  <AuricMark size={110} />
+                </div>
               </div>
             </div>
 
