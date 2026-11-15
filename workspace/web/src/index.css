@@ -1,0 +1,268 @@
+/* AURIC Workspace: the client app. Type and surfaces are the website's own
+   (Unbounded headlines, Geist text, Geist Mono labels, Press Start 2P for the logo only). */
+
+@font-face {
+  font-family: 'Unbounded';
+  font-display: swap;
+  font-weight: 200 900;
+  src: url(/fonts/unbounded-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Geist';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/fonts/geist-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/fonts/geist-mono-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Press Start 2P';
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/press-start-2p-latin.woff2) format('woff2');
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ink: #0a0a0b;
+    --bg: #121214;
+    --surface: #19191b;
+    --surface-2: #202023;
+    --cream: #f4f1e8;
+    --gold: #dca733;
+    --muted: #96928a;
+    --copy: #b3afa6;
+    --line: rgba(244, 241, 232, 0.1);
+    --line-strong: rgba(244, 241, 232, 0.22);
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--cream);
+    font-family: 'Geist', system-ui, sans-serif;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--gold);
+    color: #141414;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Type, same scale and treatment as the website */
+  .h1 {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 700;
+    font-size: clamp(26px, 3.2vw, 44px);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .h2 {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 700;
+    font-size: clamp(20px, 2vw, 26px);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
+  .h3 {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+  .num {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    line-height: 0.9;
+  }
+  .copy {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--copy);
+  }
+  .lab {
+    font-family: 'Geist Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 4px;
+    font-weight: 500;
+    font-size: 14px;
+    white-space: nowrap;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-gold {
+    background: var(--gold);
+    color: #141414;
+  }
+  .btn-gold:hover:not(:disabled) {
+    background: #e6b545;
+  }
+  .btn-line {
+    border: 1px solid var(--line-strong);
+    color: var(--cream);
+  }
+  .btn-line:hover:not(:disabled) {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  .btn-ghost {
+    color: var(--copy);
+  }
+  .btn-ghost:hover {
+    color: var(--cream);
+  }
+
+  /* Panels: hairline-bordered, barely rounded, no shadows or gradients */
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+  }
+  .rule {
+    border-top: 1px solid var(--line);
+  }
+
+  /* Status tag: mono label with a small square marker */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: 'Geist Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .tag::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+  }
+
+  /* Segmented tabs, same pill as the website's filter chips */
+  .chip {
+    flex-shrink: 0;
+    min-height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    border: 1px solid var(--line-strong);
+    color: var(--cream);
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .chip:hover {
+    border-color: var(--gold);
+  }
+  .chip[aria-pressed='true'],
+  .chip[aria-selected='true'] {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #141414;
+  }
+
+  /* Underlined tabs inside a project */
+  .tab {
+    position: relative;
+    padding: 12px 0;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: nowrap;
+    transition: color 0.2s;
+  }
+  .tab:hover {
+    color: var(--cream);
+  }
+  .tab[aria-selected='true'] {
+    color: var(--cream);
+  }
+
+  .field {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--line-strong);
+    background: var(--ink);
+    transition: border-color 0.2s;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--gold);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--charcoal, #3a3a3f) transparent;
+  }
+}
