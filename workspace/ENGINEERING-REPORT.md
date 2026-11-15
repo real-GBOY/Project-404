@@ -103,7 +103,7 @@ Run on this machine against real PostgreSQL 18, not mocked:
 | Web typecheck, build | pass; lint 0 errors, 15 `react-refresh` style warnings |
 | Roles tests (7) | pass: client roles hold no internal permission; only client admins approve; only PM and admin publish or decide scope |
 | Database tests (18), as the `NOBYPASSRLS` role | pass: cross-tenant read, write, update and delete blocked; internal tables hidden; drafts hidden; every CHECK and the internal-org trigger fire |
-| End-to-end over HTTP (14), real login and JWTs, email gate on | pass: onboarding two clients, audience separation, a full project, the approval gate, in-scope and declined requests, deliverable review through two rounds, publish-only updates, the shared conversation (including three simultaneous opens creating one thread), isolation between clients, notes and directory refused to clients, audit entries |
+| End-to-end over HTTP (16), real login and JWTs, email gate on | pass: onboarding two clients, audience separation, a full project, the approval gate, in-scope and declined requests, deliverable review through two rounds, publish-only updates, the shared conversation (including three simultaneous opens creating one thread), isolation between clients, notes and directory refused to clients, audit entries |
 | Browser, client portal | sign-in, bad password, request changes, submit a request (scope-check message and cancel shown), approve a deliverable, messages, project timeline, mobile layout |
 | Browser, internal portal | workspace choice, directory, open a project from a directory row, triage and move a request, create a deliverable draft and publish it, draft and publish an update, client page with people and notes |
 | Live isolation | a second client's user saw 0 projects and 0 requests, got 404 on another client's project, 403 on the registry, notes and directory, and could not sign in to another client's organization |
@@ -114,6 +114,26 @@ figures; a test run that booted against the development database (tests now forc
 
 Not covered by tests or by a browser run: the add-member, create-client and notes forms (their endpoints are
 covered by the HTTP tests), keyboard and screen-reader behaviour, and anything under load. There is no CI.
+
+### Addendum: full pass in Chrome with six accounts
+
+Six local test accounts (admin, project manager, team member, client administrator, client member, and a
+second client's administrator) are listed on the sign-in page as a **development-only card**. The list comes
+from the git-ignored `web/.env.local`, and a production build contains neither the card nor the passwords
+(checked by searching the built bundle). Driving every flow in Chrome with these accounts found and fixed:
+
+- a blank page when a staff thread rendered (an effect returned a value), plus no error boundary, so any crash
+  was a blank screen: a boundary now shows a message and a way back;
+- a **crash** for a client with no projects opening "New request";
+- staff could not create staff accounts at all (no endpoint): added `POST /workspace/staff` and a Team screen;
+- non-administrator staff could browse **every** client in the registry, directory and notes. They now see only
+  the clients they were given access to (tested over HTTP);
+- message senders showed as "Team member" or "AURIC team": names now come from the conversation's members;
+- a deliverable awaiting a client **administrator** was shown as "needs your review" to a client member, and
+  empty states for no projects or conversations were missing or contradictory;
+- the last user's page stayed selected after signing in as someone else.
+
+Backend tests are now 41 (adds staff creation and scoped client visibility).
 
 ## F. Execution
 
@@ -148,7 +168,8 @@ Before this could go live:
    an accessibility pass, and a load test.
 9. **Direct `users` update** for provisioned accounts and the global `DATE` parser are pragmatic; if Core adds
    an admin-provision call or typed dates, switch to them.
-10. **Finance** is the next module when wanted.
+10. **Staff get no alerts** when a client messages, requests or decides; they find out by opening the screens.
+11. **Finance** is the next module when wanted.
 
 Housekeeping: the website repo (`E:\Clients\AURIC\Auric`) still has the earlier recommendation to rotate the
 Vercel token, Turnstile secret and EmailJS private key that were pasted in chat; an empty locked

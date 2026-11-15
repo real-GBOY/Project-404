@@ -4,6 +4,7 @@ import { View } from './components/ui';
 import { StoreProvider, useRoute, useStore, type Route } from './lib/store';
 import { AuthProvider, useAuth } from './lib/auth';
 import SignIn from './views/SignIn';
+import ErrorBoundary from './components/ErrorBoundary';
 import InternalApp from './internal/InternalApp';
 import { api } from './lib/api';
 import type { Ctx } from './internal/kit';
@@ -128,8 +129,10 @@ function Gate() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Gate />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <Gate />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

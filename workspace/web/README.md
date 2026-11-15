@@ -69,6 +69,13 @@ src/
 
 Status colors are kept to the brand: gold = moving, cream = needs you, green = done, grey = queued.
 
+## Local test accounts
+
+`npm run dev` shows a **Test accounts** card on the sign-in page when `web/.env.local` defines
+`VITE_DEV_ACCOUNTS` (a JSON list of `{label, email, password, note, org?}`; the file is git-ignored). One click
+signs in. `import.meta.env.DEV` is false in a production build, so neither the card nor the passwords are
+bundled.
+
 ## Known gaps
 
 - File upload for requests and deliverables (versions are links for now; Core's file storage is not wired in).

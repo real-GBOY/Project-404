@@ -144,7 +144,7 @@ const REQUEST_TAG: Record<RequestStatus, [string, string]> = {
   cancelled: ['Cancelled', 'text-muted'],
 };
 const DELIVERABLE_TAG: Record<DeliverableStatus, [string, string]> = {
-  awaiting: ['Awaiting your review', 'text-cream'],
+  awaiting: ['Awaiting review', 'text-cream'],
   approved: ['Approved', 'text-ok'],
   changes: ['Changes requested', 'text-gold'],
 };

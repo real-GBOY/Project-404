@@ -61,7 +61,7 @@ const date = (v: string | null | undefined, fallback = '') => (v ? v.slice(0, 10
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
-function addPerson(id: string, name: string, role: string) {
+export function addPerson(id: string, name: string, role: string) {
   const m: Member = { id, name, initials: initials(name), role };
   (PEOPLE as Record<string, Member>)[id] = m;
 }

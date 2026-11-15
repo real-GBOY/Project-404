@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { AuricMark } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { login as probe } from '../lib/api';
+
+type TestAccount = { label: string; email: string; password: string; note: string; org?: string };
+
+/**
+ * Development only: accounts listed in the git-ignored `.env.local` (VITE_DEV_ACCOUNTS). In a production
+ * build `import.meta.env.DEV` is false, so this list is empty and the passwords are not bundled.
+ */
+const TEST_ACCOUNTS: TestAccount[] = import.meta.env.DEV ? (JSON.parse((import.meta.env.VITE_DEV_ACCOUNTS as string | undefined) ?? '[]') as TestAccount[]) : [];
 
 /** Sign in to the workspace; people who belong to several organizations then choose one. */
 export default function SignIn() {
@@ -15,6 +24,21 @@ export default function SignIn() {
     setError(null);
     const e = await signIn(choices?.email ?? email.trim(), choices?.password ?? password, organizationId);
     setError(e);
+    setBusy(false);
+  };
+
+  const quick = async (a: TestAccount) => {
+    setBusy(true);
+    setError(null);
+    let org: string | undefined;
+    if (a.org) {
+      try {
+        org = (await probe(a.email, a.password)).organizations.find((o) => o.name === a.org)?.organizationId;
+      } catch {
+        /* the normal sign-in below reports the problem */
+      }
+    }
+    setError(await signIn(a.email, a.password, org));
     setBusy(false);
   };
 
@@ -67,6 +91,24 @@ export default function SignIn() {
             </button>
             <p className="lab !normal-case !tracking-normal !text-[12px]">Accounts are created by your AURIC team. Ask them if you need access.</p>
           </form>
+        )}
+
+        {TEST_ACCOUNTS.length > 0 && !choices && (
+          <section className="panel mt-6 p-5" aria-label="Test accounts">
+            <div className="mb-1 flex items-center justify-between"><h2 className="h3">Test accounts</h2><span className="tag text-gold">Development only</span></div>
+            <p className="mb-4 text-[12.5px] text-muted">One click signs in. These exist only on this machine and never ship in a production build.</p>
+            <ul className="flex flex-col gap-2">
+              {TEST_ACCOUNTS.map((a) => (
+                <li key={a.email}>
+                  <button type="button" disabled={busy} onClick={() => void quick(a)} className="flex w-full flex-col items-start gap-[2px] rounded-[4px] border border-[var(--line)] px-4 py-3 text-left transition-colors hover:border-gold">
+                    <span className="text-[14px] font-medium">{a.label}</span>
+                    <span className="text-[12px] text-muted">{a.note}</span>
+                    <span className="font-mono text-[11px] text-muted">{a.email}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
     </main>

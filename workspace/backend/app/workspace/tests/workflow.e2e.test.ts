@@ -153,6 +153,25 @@ describe.skipIf(!hasWorkspaceTestDb)("workspace workflow over HTTP", () => {
     expect((await call("GET", "/workspace/members", tokens.acme)).status).toBe(403);
   });
 
+  it("lets an administrator add AURIC staff, and nobody else", async () => {
+    const body = { email: email("newstaff"), password: PASSWORD, displayName: "New Staff", role: "team_member" };
+    expect((await call("POST", "/workspace/staff", tokens.pmAuric, body)).status).toBe(403);
+    // A client administrator holds manage_members in their own organization, so the use case itself refuses it.
+    expect((await call("POST", "/workspace/staff", tokens.acme, body)).status).toBe(400);
+    expect((await call("POST", "/workspace/staff", tokens.admin, { ...body, role: "client_admin" })).status).toBe(400);
+    const made = await call("POST", "/workspace/staff", tokens.admin, body);
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+
+    // They can sign in straight away (provisioned accounts pass the email gate), are staff, and see only what a team member may.
+    await login("newStaffAuric", "newstaff", auricOrgId);
+    expect((await call("GET", "/workspace/context", tokens.newStaffAuric)).json).toMatchObject({ kind: "internal", isStaff: true });
+    expect((await call("GET", "/workspace/clients", tokens.newStaffAuric)).status).toBe(403);
+    expect((await call("GET", "/workspace/directory", tokens.newStaffAuric)).status).toBe(403);
+    // No access to any client until explicitly given it.
+    const noAccess = await call("POST", "/auth/login", undefined, { email: email("newstaff"), password: PASSWORD, organizationId: ids.AcmeOrg });
+    expect(noAccess.status).toBeGreaterThanOrEqual(400);
+  });
+
   it("lets staff run a project that the client sees only as published", async () => {
     const p = await call("POST", "/workspace/projects", tokens.pmAcme, { name: "Brand film", kind: "video", summary: "A 60s film", objectives: ["Launch"], dueOn: "2027-03-01" });
     expect(p.status, JSON.stringify(p.json)).toBe(201);
@@ -364,6 +383,32 @@ describe.skipIf(!hasWorkspaceTestDb)("workspace workflow over HTTP", () => {
     await login("devAuric", "dev", auricOrgId);
     expect((await call("GET", "/workspace/directory", tokens.devAuric)).status).toBe(403);
     expect((await call("GET", "/workspace/clients", tokens.devAuric)).status).toBe(403);
+  });
+
+  it("shows non-administrator staff only the clients they were given", async () => {
+    // The administrator also runs a project for Globex; the project manager was only ever added to Acme.
+    await login("adminGlobex", "admin", ids.GlobexOrg);
+    expect((await call("POST", "/workspace/projects", tokens.adminGlobex, { name: "Globex site", kind: "website" })).status).toBe(201);
+
+    const adminSees = await call("GET", "/workspace/clients", tokens.admin);
+    expect(adminSees.json.map((c: Json) => c.name).sort()).toEqual(["Acme", "Globex"]);
+    const pmSees = await call("GET", "/workspace/clients", tokens.pmAuric);
+    expect(pmSees.json.map((c: Json) => c.name)).toEqual(["Acme"]);
+    expect((await call("GET", `/workspace/clients/${ids.Globex}`, tokens.pmAuric)).status).toBe(404);
+    expect((await call("GET", `/workspace/clients/${ids.Globex}/members`, tokens.pmAuric)).status).toBe(404);
+
+    const adminDir = await call("GET", "/workspace/directory", tokens.admin);
+    expect(adminDir.json.map((r: Json) => r.clientName).sort()).toEqual(["Acme", "Globex"]);
+    const pmDir = await call("GET", "/workspace/directory", tokens.pmAuric);
+    expect(pmDir.json.map((r: Json) => r.clientName)).toEqual(["Acme"]);
+
+    // Private notes follow the same rule: a note on Globex is invisible to, and not writable by, the Acme-only manager.
+    const note = await call("POST", "/workspace/internal-notes", tokens.admin, { clientOrganizationId: ids.GlobexOrg, subjectType: "client", subjectId: ids.GlobexOrg, body: "Globex-only note." });
+    expect(note.status).toBe(201);
+    const pmNotes = await call("GET", "/workspace/internal-notes", tokens.pmAuric);
+    expect(JSON.stringify(pmNotes.json)).not.toContain("Globex-only note.");
+    expect((await call("POST", "/workspace/internal-notes", tokens.pmAuric, { clientOrganizationId: ids.GlobexOrg, subjectType: "client", subjectId: "x", body: "sneak" })).status).toBe(404);
+    expect((await call("PATCH", `/workspace/internal-notes/${note.json.id}`, tokens.pmAuric, { pinned: true })).status).toBe(404);
   });
 
   it("attributes significant actions in the audit log", async () => {

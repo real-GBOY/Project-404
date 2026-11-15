@@ -258,14 +258,14 @@ function StaffThread({ projectId }: { projectId: string }) {
     const tick = async () => {
       try {
         const c = conv ?? (await api<{ conversationId: string }>(`/workspace/projects/${projectId}/conversation`, { method: 'POST' })).conversationId;
-        const [page, project] = await Promise.all([
+        const [page, conversation] = await Promise.all([
           api<{ messages: Msg[] }>(`/conversations/${c}/messages?limit=100`),
-          api<Detail>(`/workspace/projects/${projectId}`),
+          api<{ members: { userId: string; displayName: string }[] }>(`/conversations/${c}`),
         ]);
         if (!live) return;
         setConv(c);
         setMsgs(page.messages.filter((m) => !m.deletedAt));
-        setNames(Object.fromEntries(project.team.map((m) => [m.userId, m.displayName])));
+        setNames(Object.fromEntries(conversation.members.map((m) => [m.userId, m.displayName])));
         setProblem(null);
       } catch (e) {
         if (live) setProblem(e instanceof Error ? e.message : 'Could not load the conversation.');
@@ -276,7 +276,9 @@ function StaffThread({ projectId }: { projectId: string }) {
     return () => { live = false; window.clearInterval(t); };
   }, [projectId, conv]);
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [msgs.length]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' });
+  }, [msgs.length]);
 
   const send = () =>
     act(() => api(`/conversations/${conv}/messages`, { method: 'POST', body: { body: text.trim(), clientMessageId: crypto.randomUUID() } }), 'Sent.', async () => {

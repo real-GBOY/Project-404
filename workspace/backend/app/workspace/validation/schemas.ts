@@ -24,6 +24,13 @@ export const addClientMemberSchema = z.object({
   role: z.enum(["workspace_admin", "project_manager", "team_member", "client_admin", "client_member"]),
 });
 
+export const addStaffSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(12).max(200),
+  displayName: text(120),
+  role: z.enum(["workspace_admin", "project_manager", "team_member"]),
+});
+
 // ── Projects ────────────────────────────────────────────────────────────────
 const projectKind = z.enum(["video", "design", "content", "website", "app", "system", "strategy", "other"]);
 export const createProjectSchema = z.object({
@@ -151,6 +158,7 @@ export const listNotesQuery = z.object({
 
 export type CreateClientBody = z.infer<typeof createClientSchema>;
 export type UpdateClientBody = z.infer<typeof updateClientSchema>;
+export type AddStaffBody = z.infer<typeof addStaffSchema>;
 export type AddClientMemberBody = z.infer<typeof addClientMemberSchema>;
 export type CreateProjectBody = z.infer<typeof createProjectSchema>;
 export type UpdateProjectBody = z.infer<typeof updateProjectSchema>;

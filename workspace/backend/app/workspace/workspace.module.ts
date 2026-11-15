@@ -5,6 +5,7 @@ import { OrganizationsModule } from "@core/organizations/organizations.module.js
 import { RbacModule } from "@core/rbac/rbac.module.js";
 import { MessagingModule } from "@core/messaging/messaging.module.js";
 import { ClientsService } from "./clients/clients.service.js";
+import { ClientScope } from "./shared/client-scope.service.js";
 import { AccountsService } from "./clients/accounts.service.js";
 import { BootstrapService } from "./clients/bootstrap.service.js";
 import { DirectoryService } from "./projects/directory.service.js";
@@ -14,7 +15,7 @@ import { RequestsService } from "./requests/requests.service.js";
 import { DeliverablesService } from "./deliverables/deliverables.service.js";
 import { UpdatesService } from "./updates/updates.service.js";
 import { NotesService } from "./notes/notes.service.js";
-import { ClientsController, ContextController, DirectoryController, MembersController, NotesController } from "./api/staff.controllers.js";
+import { ClientsController, ContextController, DirectoryController, MembersController, NotesController, StaffController } from "./api/staff.controllers.js";
 import {
   DeliverablesController,
   ProjectsController,
@@ -29,6 +30,7 @@ import {
     ClientsController,
     ContextController,
     MembersController,
+    StaffController,
     DirectoryController,
     NotesController,
     ProjectsController,
@@ -37,6 +39,7 @@ import {
     UpdatesController,
   ],
   providers: [
+    ClientScope,
     AccountsService,
     ClientsService,
     BootstrapService,

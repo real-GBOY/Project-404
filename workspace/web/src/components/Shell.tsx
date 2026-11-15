@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState, type ReactNode } from 'react';
-import { CLIENT } from '../lib/data';
+import { CLIENT, can } from '../lib/data';
 import { when } from '../lib/format';
 import { useStore, type Route } from '../lib/store';
 import { useAuth } from '../lib/auth';
@@ -20,7 +20,7 @@ function useBadges() {
   const { s } = useStore();
   return {
     requests: s.requests.filter((r) => r.status === 'awaiting-you').length,
-    deliverables: s.deliverables.filter((d) => d.status === 'awaiting').length,
+    deliverables: can('approve:deliverable') ? s.deliverables.filter((d) => d.status === 'awaiting').length : 0,
   } as Record<string, number>;
 }
 

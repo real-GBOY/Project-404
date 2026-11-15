@@ -39,6 +39,10 @@ export function ProjectList() {
         <span />
       </div>
 
+      {list.length === 0 && (
+        <Empty>{PROJECTS.length === 0 ? 'Your AURIC team has not set up a project for you yet. It will appear here as soon as they do.' : 'No projects in this view.'}</Empty>
+      )}
+
       <motion.ul layout className="flex flex-col gap-3 lg:gap-0">
         <AnimatePresence initial={false}>
           {list.map((p) => (

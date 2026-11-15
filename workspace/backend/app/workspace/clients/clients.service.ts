@@ -12,6 +12,8 @@ import { AccountsService } from "./accounts.service.js";
 import { workspaceDb } from "../db/executor.js";
 import { workspaceId } from "../shared/ids.js";
 import { WORKSPACE_ROLES } from "../shared/roles.js";
+import type { Principal } from "@core/http/principal.js";
+import { ClientScope } from "../shared/client-scope.service.js";
 import { camel, camelAll, currentOrg } from "../shared/support.js";
 
 const CLIENT_ROLES = WORKSPACE_ROLES.filter((r) => r.audience === "client").map((r) => r.key);
@@ -30,6 +32,7 @@ export class ClientsService {
     private readonly orgs: OrganizationService,
     private readonly rbac: RbacService,
     private readonly accounts: AccountsService,
+    private readonly scope: ClientScope,
     @Inject(AUDIT_LOGGER) private readonly audit: IAuditLogger,
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
@@ -53,6 +56,26 @@ export class ClientsService {
     return { organizationId: org, organizationName: row.name, kind: row.kind === "internal" ? "internal" : "client", isStaff: row.staff };
   }
 
+  /** Create an AURIC staff account and give it an internal role in the internal organization. */
+  async addStaff(input: { email: string; password: string; displayName?: string; role: string }, actorId: string) {
+    if (!INTERNAL_ROLES.includes(input.role)) {
+      throw ValidationError("workspace.role_audience", "Staff can only hold internal roles.");
+    }
+    const here = await this.context(actorId);
+    if (here.kind !== "internal") {
+      throw ValidationError("workspace.not_internal", "Staff accounts are created from the AURIC workspace.");
+    }
+    const user = await this.accounts.provision(
+      { email: input.email, password: input.password, ...(input.displayName ? { displayName: input.displayName } : {}) },
+      actorId,
+    );
+    await this.grantAccess(here.organizationId, user.id, input.role, actorId);
+    await this.uow.transaction(() =>
+      this.audit.record({ actorId, action: "workspace.staff.added", resourceType: "user", resourceId: user.id, after: { role: input.role } }),
+    );
+    return { userId: user.id, email: user.email, role: input.role };
+  }
+
   /** People with access to the current organization and their Workspace roles (for assigning a project team). */
   async organizationMembers() {
     const org = currentOrg();
@@ -71,11 +94,22 @@ export class ClientsService {
     });
   }
 
-  async list() {
+  async list(p: Principal) {
+    const visible = await this.scope.visible(p);
     const rows = await readInTenant(() =>
       workspaceDb().selectFrom("workspace_clients").selectAll().orderBy("name").execute(),
     );
-    return camelAll(rows);
+    return camelAll(rows.filter((r) => !visible || visible.has(r.client_organization_id)));
+  }
+
+  /** One client, only if the caller may see it (administrators: any; others: clients they were given access to). */
+  async getVisible(id: string, p: Principal) {
+    const client = await this.get(id);
+    const visible = await this.scope.visible(p);
+    if (visible && !visible.has(client.clientOrganizationId as string)) {
+      throw NotFound("workspace.client_not_found", "Client not found.");
+    }
+    return client;
   }
 
   async get(id: string) {
@@ -204,8 +238,8 @@ export class ClientsService {
     return { userId, clientId, role: input.role };
   }
 
-  async listMembers(clientId: string) {
-    const client = await this.get(clientId);
+  async listMembers(clientId: string, p: Principal) {
+    const client = await this.getVisible(clientId, p);
     const clientOrgId = client.clientOrganizationId as string;
     return runAsSystem(async () => {
       const rows = await sql<{ user_id: string; email: string; display_name: string | null; role_key: string | null }>`

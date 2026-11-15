@@ -155,7 +155,7 @@ function Detail({ r, onClose }: { r: ClientRequest; onClose: () => void }) {
 function Compose({ onClose, project }: { onClose: () => void; project?: string }) {
   const { dispatch } = useStore();
   const active = PROJECTS.filter((p) => p.status !== 'complete');
-  const [projectId, setProjectId] = useState(project && active.some((p) => p.id === project) ? project : active[0].id);
+  const [projectId, setProjectId] = useState(project && active.some((p) => p.id === project) ? project : (active[0]?.id ?? ''));
   const [type, setType] = useState<RequestType>('Revision');
   const [title, setTitle] = useState('');
   const [detail, setDetail] = useState('');
@@ -164,6 +164,16 @@ function Compose({ onClose, project }: { onClose: () => void; project?: string }
   const [tried, setTried] = useState(false);
 
   const ok = title.trim().length > 2 && detail.trim().length > 5;
+
+  if (active.length === 0) {
+    return (
+      <div className="flex flex-col items-start gap-4 p-7">
+        <h2 className="h3">No project to ask about yet</h2>
+        <p className="copy !text-[14px]">Requests belong to a project. Your AURIC team will set one up, and you can ask for anything here as soon as they do.</p>
+        <button className="btn btn-line" onClick={onClose}>Close</button>
+      </div>
+    );
+  }
 
   return (
     <form

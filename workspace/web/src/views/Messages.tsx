@@ -151,7 +151,9 @@ export default function Messages({ id }: { id?: string }) {
                 </li>
               );
             })}
-            {list.length === 0 && <li className="copy p-6 text-center !text-[14px]">No messages match "{q}".</li>}
+            {list.length === 0 && (
+              <li className="copy p-6 text-center !text-[14px]">{threads.length === 0 ? 'No conversations yet. Each project gets one as soon as it is set up.' : `No messages match "${q}".`}</li>
+            )}
           </ul>
         </div>
 

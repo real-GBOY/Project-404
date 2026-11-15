@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError } from './api';
 import { DELIVERABLES, PROJECTS, REQUESTS, type ClientRequest, type Deliverable, type Notice, type RequestType, type Thread } from './data';
-import { loadWorkspace, markNoticesSeen } from './load';
+import { addPerson, loadWorkspace, markNoticesSeen } from './load';
 import { useAuth } from './auth';
 
 /*
@@ -89,6 +89,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const page = await api<{ messages: { senderId: string; body: string; createdAt: string; deletedAt: string | null }[] }>(
           `/conversations/${conversationId}/messages?limit=100`,
         );
+        // Everyone in the thread, so each message shows its sender's name (staff and colleagues alike).
+        const conv = await api<{ members: { userId: string; displayName: string }[] }>(`/conversations/${conversationId}`);
+        for (const m of conv.members) if (m.userId !== userId) addPerson(m.userId, m.displayName, '');
         threads.push({
           id: conversationId,
           projectId: p.id,
@@ -100,7 +103,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       setS((prev) => ({ ...prev, toast: message(e) }));
     }
-  }, []);
+  }, [userId]);
 
   const say = (text: string | null) => setS((p) => ({ ...p, toast: text }));
 

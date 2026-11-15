@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { switchOrganization } from '../lib/api';
 import { Loading, ToastProvider, type Ctx } from './kit';
 import Directory from './views/Directory';
+import Team from './views/Team';
 import { ClientDetail, Clients } from './views/Clients';
 import { ProjectDetail, WorkProjects } from './views/WorkProjects';
 import WorkRequests from './views/WorkRequests';
@@ -35,6 +36,7 @@ function useHash() {
 const NAV_AURIC = [
   { key: '', label: 'Directory', href: '#/', icon: 'overview', perm: 'read:directory' },
   { key: 'clients', label: 'Clients', href: '#/clients', icon: 'projects', perm: '' },
+  { key: 'team', label: 'Team', href: '#/team', icon: 'messages', perm: 'manage_team:project' },
 ];
 const NAV_CLIENT = [
   { key: 'work/projects', label: 'Projects', href: '#/work/projects', icon: 'projects', perm: 'read:project' },
@@ -47,6 +49,7 @@ function Screen({ path, ctx, can }: { path: string[]; ctx: Ctx; can: (k: string)
   const [a, b, c] = path;
   if (ctx.kind === 'internal') {
     if (a === 'clients') return b ? <ClientDetail id={b} /> : <Clients />;
+    if (a === 'team' && can('manage_team:project')) return <Team />;
     return can('read:directory') ? <Directory /> : <Clients />;
   }
   if (a === 'work') {
@@ -89,7 +92,7 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
   const value = useMemo<Internal>(() => ({ ctx, can, enter }), [ctx, can, enter]);
   const key = path.slice(0, 3).join('/') || 'home';
   const nav = (ctx.kind === 'internal' ? NAV_AURIC : NAV_CLIENT).filter((n) => !n.perm || can(n.perm));
-  const section = ctx.kind === 'internal' ? (path[0] === 'clients' ? 'clients' : '') : path[0] === 'work' ? `work/${path[1] ?? 'projects'}` : 'work/projects';
+  const section = ctx.kind === 'internal' ? (path[0] === 'clients' ? 'clients' : path[0] === 'team' ? 'team' : '') : path[0] === 'work' ? `work/${path[1] ?? 'projects'}` : 'work/projects';
   const others = (session?.organizations ?? []).filter((o) => o.organizationId !== ctx.organizationId);
 
   useEffect(() => {

@@ -44,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     resetRegistries();
     setChoices(null);
+    window.location.hash = '#/'; // the next person to sign in starts at home, not on the last person's page
     await apiLogout();
   }, []);
 

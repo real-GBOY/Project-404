@@ -5,6 +5,8 @@ import { runAsSystem } from "@core/kernel/logging/context.js";
 import { moduleLogger } from "@core/kernel/logging/logger.js";
 import { workspaceDb } from "../db/executor.js";
 import { workspaceId } from "../shared/ids.js";
+import type { Principal } from "@core/http/principal.js";
+import { ClientScope } from "../shared/client-scope.service.js";
 import { camelAll } from "../shared/support.js";
 
 const log = moduleLogger("workspace-directory");
@@ -17,10 +19,15 @@ const log = moduleLogger("workspace-directory");
  */
 @Injectable()
 export class DirectoryService {
-  list() {
-    return readInTenant(async () =>
-      camelAll(await workspaceDb().selectFrom("workspace_project_directory").selectAll().orderBy("client_name").orderBy("project_name").execute()),
+  constructor(private readonly scope: ClientScope) {}
+
+  /** The projects of the clients this staff member may see (all of them for administrators). */
+  async list(p: Principal) {
+    const visible = await this.scope.visible(p);
+    const rows = await readInTenant(() =>
+      workspaceDb().selectFrom("workspace_project_directory").selectAll().orderBy("client_name").orderBy("project_name").execute(),
     );
+    return camelAll(rows.filter((r) => !visible || visible.has(r.client_organization_id)));
   }
 
   /** Recompute one project's directory row from the client organization's own data. */

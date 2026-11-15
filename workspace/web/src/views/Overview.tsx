@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import { ACTIVITY, CLIENT, PEOPLE, PROJECTS } from '../lib/data';
+import { ACTIVITY, CLIENT, PEOPLE, PROJECTS, can } from '../lib/data';
 import { day, daysTo, relDays, when } from '../lib/format';
 import { projectById, useStore } from '../lib/store';
 import { Avatar, AvatarStack, EASE, Icon, Progress, Ring, Tag } from '../components/ui';
@@ -33,11 +33,11 @@ function NeedsYou() {
   const { s } = useStore();
   const items = [
     ...s.deliverables
-      .filter((d) => d.status === 'awaiting')
+      .filter((d) => d.status === 'awaiting' && can('approve:deliverable'))
       .map((d) => ({ key: d.id, kind: 'Review', title: `${d.title}, v${d.versions[0].v}`, sub: projectById(d.projectId)?.name ?? '', href: `#/deliverables/${d.id}`, due: d.versions[0].date })),
     ...s.requests
       .filter((r) => r.status === 'awaiting-you')
-      .map((r) => ({ key: r.id, kind: 'Decision', title: r.title, sub: `${r.id} · estimate ready`, href: `#/requests/${r.id}`, due: r.created })),
+      .map((r) => ({ key: r.id, kind: 'Decision', title: r.title, sub: `${r.ref} · waiting on you`, href: `#/requests/${r.id}`, due: r.created })),
     ...PROJECTS.flatMap((p) =>
       p.tasks
         .filter((t) => t.owner === CLIENT.user.id && !t.done && !/approval/i.test(t.title))
@@ -242,7 +242,7 @@ export default function Overview() {
         <p className="copy max-w-[56ch]">
           {PROJECTS.length === 0 ? 'Your AURIC team has not set up a project for you yet. They will appear here as soon as they do. ' : ''}
           {awaiting > 0 ? `${awaiting === 1 ? 'One piece of work is' : `${awaiting} pieces of work are`} waiting for your review. ` : ''}
-          Everything else is moving: here is where each project stands today.
+          {PROJECTS.length > 0 ? 'Everything else is moving: here is where each project stands today.' : ''}
         </p>
       </header>
 

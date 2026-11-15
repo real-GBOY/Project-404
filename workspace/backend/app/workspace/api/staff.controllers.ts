@@ -10,12 +10,14 @@ import { DirectoryService } from "../projects/directory.service.js";
 import { NotesService } from "../notes/notes.service.js";
 import {
   addClientMemberSchema,
+  addStaffSchema,
   createClientSchema,
   createNoteSchema,
   editNoteSchema,
   listNotesQuery,
   updateClientSchema,
   type AddClientMemberBody,
+  type AddStaffBody,
   type CreateClientBody,
   type CreateNoteBody,
   type UpdateClientBody,
@@ -50,6 +52,22 @@ export class MembersController {
   }
 }
 
+/** AURIC staff accounts. Only people who can manage the internal organization's members may add staff. */
+@ApiTags("workspace · internal")
+@ApiBearerAuth("access-token")
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@Controller("workspace/staff")
+export class StaffController {
+  constructor(private readonly clients: ClientsService) {}
+
+  @Post()
+  @HttpCode(201)
+  @RequirePermission("manage_members", "organization")
+  add(@Body(ZodBody(addStaffSchema)) body: AddStaffBody, @CurrentUser() u: Principal) {
+    return this.clients.addStaff(body, u.userId);
+  }
+}
+
 /** AURIC-only endpoints. They act in the internal AURIC organization (the caller's active tenant). */
 @ApiTags("workspace · internal")
 @ApiBearerAuth("access-token")
@@ -60,14 +78,14 @@ export class ClientsController {
 
   @Get()
   @RequirePermission("read", "client")
-  list() {
-    return this.clients.list();
+  list(@CurrentUser() u: Principal) {
+    return this.clients.list(u);
   }
 
   @Get(":id")
   @RequirePermission("read", "client")
-  get(@Param("id") id: string) {
-    return this.clients.get(id);
+  get(@Param("id") id: string, @CurrentUser() u: Principal) {
+    return this.clients.getVisible(id, u);
   }
 
   @Post()
@@ -85,8 +103,8 @@ export class ClientsController {
 
   @Get(":id/members")
   @RequirePermission("read", "client")
-  members(@Param("id") id: string) {
-    return this.clients.listMembers(id);
+  members(@Param("id") id: string, @CurrentUser() u: Principal) {
+    return this.clients.listMembers(id, u);
   }
 
   @Post(":id/members")
@@ -113,8 +131,8 @@ export class DirectoryController {
 
   @Get()
   @RequirePermission("read", "directory")
-  list() {
-    return this.directory.list();
+  list(@CurrentUser() u: Principal) {
+    return this.directory.list(u);
   }
 }
 
@@ -127,20 +145,20 @@ export class NotesController {
 
   @Get()
   @RequirePermission("read", "internal_note")
-  list(@Query(ZodQuery(listNotesQuery)) q: { clientOrganizationId?: string; subjectType?: string; subjectId?: string }) {
-    return this.notes.list(q);
+  list(@Query(ZodQuery(listNotesQuery)) q: { clientOrganizationId?: string; subjectType?: string; subjectId?: string }, @CurrentUser() u: Principal) {
+    return this.notes.list(q, u);
   }
 
   @Post()
   @HttpCode(201)
   @RequirePermission("create", "internal_note")
   create(@Body(ZodBody(createNoteSchema)) body: CreateNoteBody, @CurrentUser() u: Principal) {
-    return this.notes.create(body, u.userId);
+    return this.notes.create(body, u);
   }
 
   @Patch(":id")
   @RequirePermission("update", "internal_note")
   edit(@Param("id") id: string, @Body(ZodBody(editNoteSchema)) body: { body?: string; pinned?: boolean }, @CurrentUser() u: Principal) {
-    return this.notes.edit(id, body, u.userId);
+    return this.notes.edit(id, body, u);
   }
 }
