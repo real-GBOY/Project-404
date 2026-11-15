@@ -70,7 +70,7 @@ export class RequestsService {
           title: body.title,
           details: body.details,
           priority: body.priority,
-          preferred_on: body.preferredOn ? new Date(body.preferredOn) : null,
+          preferred_on: body.preferredOn ?? null,
           requested_by: actorId,
           // Until AURIC decides, assume the request may change scope; triage sets the real answer.
           scope_impact: "possible",

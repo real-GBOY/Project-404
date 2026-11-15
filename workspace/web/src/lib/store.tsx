@@ -1,133 +1,165 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
-import {
-  CLIENT,
-  DELIVERABLES,
-  NOTICES,
-  PROJECTS,
-  REQUESTS,
-  THREADS,
-  type ClientRequest,
-  type Deliverable,
-  type Notice,
-  type Thread,
-} from './data';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api, ApiError } from './api';
+import { DELIVERABLES, PROJECTS, REQUESTS, type ClientRequest, type Deliverable, type Notice, type RequestType, type Thread } from './data';
+import { loadWorkspace, markNoticesSeen } from './load';
+import { useAuth } from './auth';
 
 /*
- * Prototype state. Everything lives in memory for this browser tab: approving, sending a
- * request or a message changes what you see here, and a reload starts the demo over.
- * There is no server, sign-in or real-time sync behind it.
+ * Server-backed state. The registries in `data.ts` hold what the API returned; this store loads them
+ * after sign-in, exposes snapshots to the views, and turns the user's actions into API calls followed
+ * by a reload, so what's on screen is always what the server holds.
  */
 
-type State = {
-  deliverables: Deliverable[];
-  requests: ClientRequest[];
-  threads: Thread[];
-  notices: Notice[];
-  toast: string | null;
-};
+type NewRequest = { projectId: string; title: string; type: RequestType; detail: string; priority: 'Normal' | 'High'; preferred?: string };
 
 type Action =
   | { type: 'approve'; id: string }
   | { type: 'changes'; id: string; note: string }
-  | { type: 'request'; request: Omit<ClientRequest, 'id' | 'status' | 'created' | 'log'> }
-  | { type: 'go-ahead'; id: string }
+  | { type: 'request'; request: NewRequest }
+  | { type: 'cancel'; id: string }
   | { type: 'message'; threadId: string; text: string }
   | { type: 'read-all' }
   | { type: 'read'; id: string }
   | { type: 'toast'; text: string | null };
 
-const now = () => {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `2026-11-14T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+type State = {
+  load: 'loading' | 'ready' | 'error';
+  error: string | null;
+  deliverables: Deliverable[];
+  requests: ClientRequest[];
+  notices: Notice[];
+  threads: Thread[];
+  toast: string | null;
 };
 
-function reducer(s: State, a: Action): State {
-  switch (a.type) {
-    case 'approve':
-      return {
-        ...s,
-        deliverables: s.deliverables.map((d) => (d.id === a.id ? { ...d, status: 'approved' } : d)),
-        toast: 'Approved. The team has been told.',
-      };
-    case 'changes': {
-      const d = s.deliverables.find((x) => x.id === a.id);
-      if (!d) return s;
-      const id = `R-${1043 + s.requests.length - REQUESTS.length}`;
-      const req: ClientRequest = {
-        id,
-        projectId: d.projectId,
-        title: `Changes to ${d.title.toLowerCase()} v${d.versions[0].v}`,
-        type: 'Revision',
-        detail: a.note,
-        priority: 'Normal',
-        status: 'submitted',
-        created: '2026-11-14',
-        files: [],
-        log: [{ date: '2026-11-14', text: 'Sent from the review of ' + d.title }],
-      };
-      return {
-        ...s,
-        deliverables: s.deliverables.map((x) => (x.id === a.id ? { ...x, status: 'changes' } : x)),
-        requests: [req, ...s.requests],
-        toast: `Changes sent as request ${id}.`,
-      };
-    }
-    case 'request': {
-      const id = `R-${1043 + s.requests.length - REQUESTS.length}`;
-      const req: ClientRequest = {
-        ...a.request,
-        id,
-        status: 'submitted',
-        created: '2026-11-14',
-        log: [{ date: '2026-11-14', text: 'Request submitted' }],
-      };
-      return { ...s, requests: [req, ...s.requests], toast: `Request ${id} sent to your team.` };
-    }
-    case 'go-ahead':
-      return {
-        ...s,
-        requests: s.requests.map((r) =>
-          r.id === a.id
-            ? { ...r, status: 'in-progress', log: [...r.log, { date: '2026-11-14', text: 'You gave the go-ahead. Added to the plan.' }] }
-            : r,
-        ),
-        toast: 'Go-ahead sent. Sara will update the timeline.',
-      };
-    case 'message':
-      return {
-        ...s,
-        threads: s.threads.map((t) =>
-          t.id === a.threadId ? { ...t, messages: [...t.messages, { from: CLIENT.user.id, at: now(), text: a.text }] } : t,
-        ),
-      };
-    case 'read-all':
-      return { ...s, notices: s.notices.map((n) => ({ ...n, read: true })) };
-    case 'read':
-      return { ...s, notices: s.notices.map((n) => (n.id === a.id ? { ...n, read: true } : n)) };
-    case 'toast':
-      return { ...s, toast: a.text };
-  }
-}
+const API_TYPE: Record<RequestType, string> = { Revision: 'revision', 'New task': 'new_task', 'Extra service': 'extra_service', Support: 'support' };
 
-const Ctx = createContext<{ s: State; dispatch: (a: Action) => void } | null>(null);
+const Ctx = createContext<{ s: State; dispatch: (a: Action) => Promise<void>; reload: () => Promise<void>; refreshThreads: () => Promise<void> } | null>(null);
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const localTime = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [s, dispatch] = useReducer(reducer, {
-    deliverables: DELIVERABLES,
-    requests: REQUESTS,
-    threads: THREADS,
-    notices: NOTICES,
-    toast: null,
-  });
+  const { session } = useAuth();
+  const userId = session?.user.id ?? '';
+  const [s, setS] = useState<State>({ load: 'loading', error: null, deliverables: [], requests: [], notices: [], threads: [], toast: null });
+
+  const snapshot = useCallback(
+    (notices: Notice[]) => setS((p) => ({ ...p, load: 'ready', error: null, deliverables: [...DELIVERABLES], requests: [...REQUESTS], notices })),
+    [],
+  );
+
+  const reload = useCallback(async () => {
+    try {
+      const { notices } = await loadWorkspace();
+      snapshot(notices);
+    } catch (e) {
+      setS((p) => ({ ...p, load: 'error', error: message(e) }));
+    }
+  }, [snapshot]);
+
+  useEffect(() => {
+    setS((p) => ({ ...p, load: 'loading' }));
+    void reload();
+  }, [reload, userId]);
 
   useEffect(() => {
     if (!s.toast) return;
-    const id = window.setTimeout(() => dispatch({ type: 'toast', text: null }), 3600);
+    const id = window.setTimeout(() => setS((p) => ({ ...p, toast: null })), 3600);
     return () => window.clearTimeout(id);
   }, [s.toast]);
 
-  const value = useMemo(() => ({ s, dispatch }), [s]);
+  /** Each project has one conversation (Core messaging). Make sure they exist, then read their history. */
+  const refreshThreads = useCallback(async () => {
+    try {
+      const threads: Thread[] = [];
+      for (const p of PROJECTS) {
+        let conversationId: string;
+        try {
+          conversationId = (await api<{ conversationId: string }>(`/workspace/projects/${p.id}/conversation`, { method: 'POST' })).conversationId;
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) continue; // nobody else on the project yet
+          throw e;
+        }
+        const page = await api<{ messages: { senderId: string; body: string; createdAt: string; deletedAt: string | null }[] }>(
+          `/conversations/${conversationId}/messages?limit=100`,
+        );
+        threads.push({
+          id: conversationId,
+          projectId: p.id,
+          title: p.name,
+          messages: page.messages.filter((m) => !m.deletedAt).map((m) => ({ from: m.senderId, at: localTime(m.createdAt), text: m.body })),
+        });
+      }
+      setS((prev) => ({ ...prev, threads }));
+    } catch (e) {
+      setS((prev) => ({ ...prev, toast: message(e) }));
+    }
+  }, []);
+
+  const say = (text: string | null) => setS((p) => ({ ...p, toast: text }));
+
+  const dispatch = useCallback(
+    async (a: Action) => {
+      try {
+        switch (a.type) {
+          case 'approve':
+            await api(`/workspace/deliverables/${a.id}/decision`, { method: 'POST', body: { decision: 'approved' } });
+            await reload();
+            say('Approved. Your AURIC team has been told.');
+            break;
+          case 'changes':
+            await api(`/workspace/deliverables/${a.id}/decision`, { method: 'POST', body: { decision: 'changes_requested', comment: a.note } });
+            await reload();
+            say('Changes sent as a new request.');
+            break;
+          case 'request': {
+            const r = a.request;
+            const created = await api<{ id: string }>('/workspace/requests', {
+              method: 'POST',
+              body: {
+                projectId: r.projectId, type: API_TYPE[r.type], title: r.title, details: r.detail,
+                priority: r.priority === 'High' ? 'high' : 'normal', ...(r.preferred ? { preferredOn: r.preferred } : {}),
+              },
+            });
+            await reload();
+            say('Request sent to your AURIC team.');
+            window.location.hash = `/requests/${created.id}`;
+            break;
+          }
+          case 'cancel':
+            await api(`/workspace/requests/${a.id}/cancel`, { method: 'POST' });
+            await reload();
+            say('Request cancelled.');
+            break;
+          case 'message':
+            await api(`/conversations/${a.threadId}/messages`, { method: 'POST', body: { body: a.text, clientMessageId: crypto.randomUUID() } });
+            await refreshThreads();
+            break;
+          case 'read-all':
+            markNoticesSeen(userId);
+            setS((p) => ({ ...p, notices: p.notices.map((n) => ({ ...n, read: true })) }));
+            break;
+          case 'read':
+            setS((p) => ({ ...p, notices: p.notices.map((n) => (n.id === a.id ? { ...n, read: true } : n)) }));
+            break;
+          case 'toast':
+            say(a.text);
+            break;
+        }
+      } catch (e) {
+        say(message(e));
+      }
+    },
+    [reload, refreshThreads, userId],
+  );
+
+  const value = useMemo(() => ({ s, dispatch, reload, refreshThreads }), [s, dispatch, reload, refreshThreads]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -135,6 +167,19 @@ export function useStore() {
   const c = useContext(Ctx);
   if (!c) throw new Error('useStore outside StoreProvider');
   return c;
+}
+
+/** Load the project conversations while a messages screen is open, and keep them fresh. */
+export function useThreads() {
+  const { s, refreshThreads } = useStore();
+  const ready = s.load === 'ready';
+  useEffect(() => {
+    if (!ready) return;
+    void refreshThreads();
+    const id = window.setInterval(() => void refreshThreads(), 8000);
+    return () => window.clearInterval(id);
+  }, [ready, refreshThreads]);
+  return s.threads;
 }
 
 export const projectById = (id: string) => PROJECTS.find((p) => p.id === id);

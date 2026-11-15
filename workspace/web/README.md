@@ -5,15 +5,16 @@ conversations in one place. It is a separate app from the marketing website (`..
 design system: the same colors, Unbounded / Geist / Geist Mono type, buttons, chips, hairline panels and
 motion easing, so moving from the site to the workspace feels like one brand.
 
-> **Prototype.** Everything runs in the browser with fictional demo data (Halden Hotels and its team are
-> invented). There is no server, sign-in, upload or real-time sync. Approving, sending a request or a
-> message changes the screen for that tab only, and a reload starts the demo over.
+> **Live client portal.** It signs in against the Workspace API (`../backend`, AURIC Core identity and
+> organizations) and shows only what the signed-in client's organization may see. Nothing on screen is
+> sample data: with no projects yet it says so. Approving, requesting changes, submitting or cancelling a
+> request and messaging all call the API, and the screen reloads from the server afterwards.
 
 ## Run it
 
 ```bash
 npm install
-npm run dev        # http://localhost:5180
+npm run dev        # http://localhost:5180 (API at http://localhost:3100/api, override with VITE_API_URL)
 npm run build      # production build in dist/
 npm run typecheck
 ```
@@ -24,10 +25,10 @@ npm run typecheck
 |---|---|
 | **Overview** | Greeting, active projects, overall progress, items awaiting review, open requests; a "Needs you" list; switch between active projects; upcoming milestones; recent activity |
 | **Projects** | Every project with status, progress, team, dates and current milestone. A project page has Overview (summary, objectives), Plan (tasks by phase, filter to your own), Timeline (phase chart with milestones and today), Team (who owns what), Deliverables, Conversation and History |
-| **Requests** | Open and completed requests, each with an owner, a status track and its history. New request: project, type (revision, new task, extra service, support), details, attachments, preferred date, priority. Out-of-scope work waits for the client's go-ahead |
-| **Deliverables** | Previews of videos, builds, documents and designs; version history; approve, or request changes (which becomes a tracked request); download (switched off in the demo) |
-| **Messages** | One conversation per project plus Support, searchable |
-| **Notifications** | Bell in the top bar, all / unread, mark as read, each links to the thing it's about |
+| **Requests** | Open and completed requests, each with an owner, a status track and its history. New request: project, type (revision, new task, extra service, support), details, preferred date, priority. A client can cancel their own request while it is unstarted. Out-of-scope work waits for AURIC's recorded approval (the client sees that it is being checked) |
+| **Deliverables** | Version history with who/when/why; open each version's file or link; approve, or request changes with a reason (which becomes a tracked request). Only client administrators can decide |
+| **Messages** | One conversation per project (Core messaging), shared by the project's AURIC team and the client's contacts; refreshes every few seconds |
+| **Notifications** | Bell in the top bar: recent project activity by other people, marked read on this device |
 
 ## Responsive
 
@@ -43,15 +44,20 @@ src/
   App.tsx                 hash routing (no router dependency, like the website)
   components/Shell.tsx    sidebar / icon rail / bottom tabs, top bar, notifications, toast
   components/ui.tsx       logo, icons, avatars, progress, status tags, sheets
-  lib/data.ts             demo data (fictional)
-  lib/store.tsx           in-memory state and routes
+  lib/api.ts              HTTP client, session in localStorage, token refresh
+  lib/auth.tsx            sign-in / sign-out context
+  lib/load.ts             API responses -> the view models the screens read
+  lib/data.ts             view-model types and the registries load.ts fills
+  lib/store.tsx           server-backed state, actions, messaging sync, routes
   lib/format.ts           dates
   views/                  Overview, Projects, Requests, Deliverables, Messages, shared parts
 ```
 
 Status colors are kept to the brand: gold = moving, cream = needs you, green = done, grey = queued.
 
-## Going live
+## Known gaps
 
-To make it real it needs: sign-in per client company (invite-only), an API for projects / tasks /
-requests / deliverables / messages, file storage for uploads and versions, and notifications by email.
+- File upload for requests and deliverables (versions are links for now; Core's file storage is not wired in).
+- Messages refresh by polling, not by Core's realtime socket.
+- Notifications are derived from project activity, not Core's notification service or email.
+- Sign-in requires an account created by AURIC staff; there is no invite email or in-app password change yet.

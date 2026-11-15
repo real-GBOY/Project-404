@@ -6,7 +6,7 @@ import { projectById, useStore } from '../lib/store';
 import { Avatar, AvatarStack, EASE, Icon, Progress, Ring, Tag } from '../components/ui';
 import { Phases } from './parts';
 
-const ACTIVE = PROJECTS.filter((p) => p.status !== 'complete');
+const activeProjects = () => PROJECTS.filter((p) => p.status !== 'complete');
 
 function Stat({ label, value, note, href, children }: { label: string; value: string | number; note: string; href?: string; children?: React.ReactNode }) {
   const body = (
@@ -74,14 +74,15 @@ function NeedsYou() {
 }
 
 function ActiveProjects() {
-  const [id, setId] = useState(ACTIVE[0].id);
-  const p = projectById(id)!;
+  const [id, setId] = useState(activeProjects()[0]?.id ?? '');
+  const p = projectById(id);
+  if (!p) return null;
   return (
     <section className="panel">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 pt-4 md:px-6">
         <h2 className="h3 pb-4">Active projects</h2>
         <div role="tablist" aria-label="Active projects" className="no-scrollbar -mb-px flex gap-6 overflow-x-auto">
-          {ACTIVE.map((x) => (
+          {activeProjects().map((x) => (
             <button key={x.id} role="tab" aria-selected={x.id === id} onClick={() => setId(x.id)} className="tab relative">
               {x.name}
               {x.id === id && <motion.span layoutId="ov-tab" className="absolute inset-x-0 bottom-0 h-[2px] bg-gold" transition={{ duration: 0.35, ease: EASE }} />}
@@ -225,16 +226,21 @@ function RecentRequests() {
 
 export default function Overview() {
   const { s } = useStore();
-  const overall = Math.round(ACTIVE.reduce((n, p) => n + p.progress, 0) / ACTIVE.length);
+  const ACTIVE = activeProjects();
+  const overall = ACTIVE.length ? Math.round(ACTIVE.reduce((n, p) => n + p.progress, 0) / ACTIVE.length) : 0;
+  const today = new Date();
+  const hour = today.getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const awaiting = s.deliverables.filter((d) => d.status === 'awaiting').length;
   const open = s.requests.filter((r) => r.status !== 'done').length;
 
   return (
     <>
       <header className="mb-8 flex flex-col gap-3 md:mb-10">
-        <span className="lab !text-gold">Saturday, 14 November</span>
-        <h1 className="h1">Good morning, {CLIENT.user.name.split(' ')[0]}.</h1>
+        <span className="lab !text-gold">{today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <h1 className="h1">{greeting}, {CLIENT.user.name.split(' ')[0]}.</h1>
         <p className="copy max-w-[56ch]">
+          {PROJECTS.length === 0 ? 'Your AURIC team has not set up a project for you yet. They will appear here as soon as they do. ' : ''}
           {awaiting > 0 ? `${awaiting === 1 ? 'One piece of work is' : `${awaiting} pieces of work are`} waiting for your review. ` : ''}
           Everything else is moving: here is where each project stands today.
         </p>

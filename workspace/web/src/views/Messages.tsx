@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { CLIENT, PEOPLE, type Thread } from '../lib/data';
 import { when } from '../lib/format';
-import { projectById, useStore } from '../lib/store';
+import { projectById, useStore, useThreads } from '../lib/store';
 import { Avatar, EASE, Icon, PageHead } from '../components/ui';
 
 /** One conversation with a composer. Used here and in a project's Conversation tab. */
@@ -92,17 +92,17 @@ export function ThreadView({ thread, compact = false }: { thread: Thread; compac
         </button>
       </form>
       <p className="lab mt-3 !normal-case !tracking-normal !text-[11.5px] md:px-6" style={compact ? { padding: 0 } : undefined}>
-        Demo: your messages stay in this browser tab and no one receives them.
+        Your message goes to everyone on this project, at AURIC and at your company.
       </p>
     </div>
   );
 }
 
 export default function Messages({ id }: { id?: string }) {
-  const { s } = useStore();
+  const threads = useThreads();
   const [q, setQ] = useState('');
-  const list = s.threads.filter((t) => (t.title + t.messages.map((m) => m.text).join(' ')).toLowerCase().includes(q.toLowerCase()));
-  const open = s.threads.find((t) => t.id === id);
+  const list = threads.filter((t) => (t.title + t.messages.map((m) => m.text).join(' ')).toLowerCase().includes(q.toLowerCase()));
+  const open = threads.find((t) => t.id === id);
 
   return (
     <>
@@ -122,14 +122,14 @@ export default function Messages({ id }: { id?: string }) {
           </div>
           <ul className="thin-scroll flex-1 overflow-y-auto">
             {list.map((t) => {
-              const last = t.messages[t.messages.length - 1];
+              const last = t.messages[t.messages.length - 1] ?? { from: '', at: '', text: 'No messages yet.' };
               const on = t.id === id;
               const project = t.projectId ? projectById(t.projectId) : null;
               return (
                 <li key={t.id} className="border-b border-[var(--line)]">
                   <a href={`#/messages/${t.id}`} aria-current={on ? 'true' : undefined} className={`relative flex gap-3 px-4 py-4 transition-colors ${on ? 'bg-surface' : 'hover:bg-surface'}`}>
                     {on && <span className="absolute inset-y-0 left-0 w-[2px] bg-gold" />}
-                    {t.projectId ? (
+                    {t.projectId && last.from ? (
                       <Avatar id={last.from} size={34} />
                     ) : (
                       <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-gold text-gold">
@@ -139,11 +139,11 @@ export default function Messages({ id }: { id?: string }) {
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-[14.5px] font-medium">{t.title}</span>
-                        <span className="shrink-0 text-[11.5px] text-muted">{when(last.at)}</span>
+                        <span className="shrink-0 text-[11.5px] text-muted">{last.at ? when(last.at) : ''}</span>
                       </span>
                       <span className="lab !text-[9.5px]">{project ? project.category : 'Not tied to a project'}</span>
                       <span className="line-clamp-2 text-[13px] leading-[1.45] text-muted">
-                        {last.from === CLIENT.user.id ? 'You: ' : `${PEOPLE[last.from].name.split(' ')[0]}: `}
+                        {last.from === CLIENT.user.id ? 'You: ' : last.from ? `${PEOPLE[last.from].name.split(' ')[0]}: ` : ''}
                         {last.text}
                       </span>
                     </span>
@@ -167,7 +167,7 @@ export default function Messages({ id }: { id?: string }) {
         ) : (
           <div className="panel hidden flex-col items-center justify-center gap-3 p-10 text-center lg:flex">
             <Icon name="messages" size={28} className="text-gold" />
-            <p className="copy max-w-[34ch] !text-[14px]">Pick a conversation. Each project has its own, and Support reaches the AURIC team for anything else.</p>
+            <p className="copy max-w-[34ch] !text-[14px]">Pick a conversation. Each project has its own, shared with everyone on that project's team.</p>
           </div>
         )}
       </div>

@@ -1,135 +1,25 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
-import { CLIENT, PEOPLE, type Deliverable } from '../lib/data';
+import { useState } from 'react';
+import { CLIENT, PEOPLE, can, type Deliverable } from '../lib/data';
 import { day } from '../lib/format';
 import { go, projectById, useStore } from '../lib/store';
-import { AuricMark, Avatar, EASE, Empty, Icon, PageHead, Sheet, SheetHead, Tag } from '../components/ui';
+import { Avatar, EASE, Empty, Icon, PageHead, Sheet, SheetHead, Tag } from '../components/ui';
 
-/**
- * Drawn previews of each kind of deliverable, built from the brand's own shapes and type
- * rather than stock screenshots. The real product would show the actual file here.
- */
+const KIND_ICON: Record<Deliverable['kind'], string> = { Video: 'play', Design: 'deliverables', Document: 'requests', Build: 'projects' };
+
+/** A neutral card for a deliverable. The real file or link opens from "Open", so nothing here pretends to be a player. */
 function Preview({ d, v, large = false }: { d: Deliverable; v: number; large?: boolean }) {
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => setPlaying(false), [d.id, v]);
-
-  if (d.kind === 'Video') {
-    return (
-      <div className="relative aspect-video overflow-hidden rounded-[4px] bg-[#070708]">
-        {/* layered horizon: sea, sun, marina skyline */}
-        <div className="absolute inset-x-0 bottom-0 h-[42%] bg-[#0f1416]" />
-        <div className="absolute left-1/2 top-[30%] aspect-square w-[15%] -translate-x-1/2 rounded-full bg-gold opacity-90" />
-        <div className="absolute inset-x-0 bottom-[42%] h-px bg-[rgba(220,167,51,.5)]" />
-        <div className="absolute bottom-[42%] left-[8%] flex items-end gap-[3%]">
-          {[18, 30, 22, 40, 26].map((h, i) => (
-            <span key={i} className="w-[14px] bg-[#16181a] md:w-[22px]" style={{ height: h * (large ? 2 : 1.1) }} />
-          ))}
-        </div>
-        {large && (
-          <div className="absolute inset-x-[8%] bottom-[16%]">
-            <span className="font-display text-[clamp(16px,2.4vw,30px)] font-bold tracking-[-0.04em] text-cream">Halden. Arrive slowly.</span>
-          </div>
-        )}
-        {large ? (
-          <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause preview' : 'Play preview'} className="absolute inset-0 grid place-items-center">
-            {!playing && (
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-cream text-[#141414] transition-transform hover:scale-105">
-                <Icon name="play" size={20} />
-              </span>
-            )}
-          </button>
-        ) : (
-          <span className="absolute inset-0 grid place-items-center">
-            <span className="grid h-11 w-11 place-items-center rounded-full bg-cream text-[#141414]">
-              <Icon name="play" size={16} />
-            </span>
-          </span>
-        )}
-        <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 bg-gradient-to-t from-[rgba(0,0,0,.6)] to-transparent px-4 pb-3 pt-6">
-          <span className="font-mono text-[11px] text-cream">{playing ? '0:12' : '0:00'} / 1:32</span>
-          <span className="h-[3px] flex-1 bg-[rgba(244,241,232,.2)]">
-            <motion.span className="block h-full origin-left bg-gold" animate={{ scaleX: playing ? 1 : 0.0 }} transition={{ duration: playing ? 92 : 0.3, ease: 'linear' }} />
-          </span>
-          <span className="lab !text-[9.5px] !text-cream">v{v}</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (d.kind === 'Build') {
-    return (
-      <div className="overflow-hidden rounded-[4px] border border-[var(--line-strong)] bg-[#efe9dc] text-[#141414]">
-        <div className="flex h-6 items-center gap-[5px] bg-[#e3dccc] px-3">
-          {[0, 1, 2].map((i) => (
-            <i key={i} className="block h-[7px] w-[7px] rounded-full bg-[#c8c0ae]" />
-          ))}
-          <span className="ml-3 font-mono text-[9.5px] text-[#6d665a]">staging.halden-hotels.com</span>
-        </div>
-        <div className={`flex flex-col gap-3 p-4 ${large ? 'md:p-8' : ''}`}>
-          <div className="flex items-center justify-between">
-            <span className="font-display text-[12px] font-bold tracking-[-0.02em]">HALDEN</span>
-            <span className="flex gap-1">
-              {['Marina', 'Old Town', 'Dunes'].map((x, i) => (
-                <span key={x} className={`rounded-full px-2 py-[2px] text-[8.5px] ${i === 0 ? 'bg-[#141414] text-[#efe9dc]' : 'border border-[#141414]/30'}`}>
-                  {x}
-                </span>
-              ))}
-            </span>
-          </div>
-          <div className="relative aspect-[16/7] overflow-hidden rounded-[2px] bg-[#1d2a2c]">
-            <span className="absolute bottom-0 left-0 right-0 h-1/3 bg-[#2c3f42]" />
-            <span className="absolute right-[18%] top-[22%] aspect-square w-[12%] rounded-full bg-[#e7b85a]" />
-            <span className={`absolute bottom-[14%] left-[5%] font-display font-bold tracking-[-0.04em] text-[#efe9dc] ${large ? 'text-[clamp(16px,3vw,34px)]' : 'text-[15px]'}`}>Stay by the water.</span>
-          </div>
-          <div className="grid grid-cols-4 gap-2 rounded-[3px] border border-[#141414]/15 p-2">
-            {['Check in', 'Check out', 'Guests', ''].map((x, i) =>
-              i < 3 ? (
-                <span key={i} className="flex flex-col">
-                  <span className="text-[7.5px] uppercase tracking-wider text-[#6d665a]">{x}</span>
-                  <span className="text-[10px] font-medium">{['18 Dec', '21 Dec', '2 adults'][i]}</span>
-                </span>
-              ) : (
-                <span key={i} className="grid place-items-center rounded-[2px] bg-[#141414] text-[9px] font-medium text-[#efe9dc]">
-                  Book
-                </span>
-              ),
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (d.kind === 'Document') {
-    return (
-      <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-[4px] bg-surface">
-        <div className="relative h-[78%] aspect-[3/4]">
-          <span className="absolute inset-0 translate-x-[10%] translate-y-[-6%] rotate-[4deg] rounded-[2px] bg-[#2a2a2e]" />
-          <span className="absolute inset-0 translate-x-[5%] translate-y-[-3%] rotate-[2deg] rounded-[2px] bg-[#3a3a3f]" />
-          <div className="absolute inset-0 flex flex-col justify-between rounded-[2px] bg-cream p-[9%] text-[#141414]">
-            <AuricMark size={large ? 28 : 16} className="text-gold" />
-            <div className="flex flex-col gap-1">
-              <span className="font-display font-bold leading-[1] tracking-[-0.04em]" style={{ fontSize: large ? 26 : 13 }}>
-                {d.title}
-              </span>
-              <span className="font-mono text-[8px] uppercase tracking-wider text-[#6d665a]">{CLIENT.company} · v{v}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Design
   return (
-    <div className="grid aspect-[4/3] grid-cols-3 gap-2 overflow-hidden rounded-[4px] bg-surface p-3">
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className={`flex flex-col gap-1 rounded-[2px] p-2 ${i === 0 ? 'col-span-2 row-span-1 bg-[#1d2a2c]' : 'bg-[#efe9dc]'}`}>
-          <span className={`h-[5px] w-1/2 ${i === 0 ? 'bg-[#efe9dc]' : 'bg-[#141414]'}`} />
-          <span className={`h-[3px] w-3/4 ${i === 0 ? 'bg-[#efe9dc]/50' : 'bg-[#141414]/30'}`} />
-          <span className={`mt-auto h-1/2 w-full ${i === 0 ? 'bg-[#2c3f42]' : 'bg-[#d9d1bf]'}`} />
-        </div>
-      ))}
+    <div className="relative grid aspect-video place-items-center overflow-hidden rounded-[4px] border border-[var(--line)] bg-surface">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="grid h-12 w-12 place-items-center rounded-full border border-gold text-gold">
+          <Icon name={KIND_ICON[d.kind]} size={large ? 22 : 18} />
+        </span>
+        <span className={`font-display font-bold tracking-[-0.03em] ${large ? 'text-[22px]' : 'text-[15px]'}`}>{d.title}</span>
+        <span className="lab !text-[10px]">
+          {d.kind} · v{v}
+        </span>
+      </div>
     </div>
   );
 }
@@ -149,10 +39,11 @@ function Review({ d, onClose }: { d: Deliverable; onClose: () => void }) {
       <div className="flex flex-col gap-7 px-5 py-6 md:px-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tag kind="deliverable" status={d.status} />
-          <span className="text-[13px] text-muted">
-            {d.format}
-            {d.size !== '—' && ` · ${d.size}`}
-          </span>
+          {version.url && (
+            <a href={version.url} target="_blank" rel="noreferrer" className="btn btn-line !min-h-[34px] text-[13px]">
+              <Icon name="download" size={14} /> Open v{v}
+            </a>
+          )}
         </div>
 
         <Preview d={d} v={v} large />
@@ -175,20 +66,31 @@ function Review({ d, onClose }: { d: Deliverable; onClose: () => void }) {
                 <span className="text-[13px] text-muted">
                   {PEOPLE[version.by].name} · {day(version.date)}
                 </span>
-                <p className="text-[15px] leading-[1.5]">{version.note}</p>
+                <p className="text-[15px] leading-[1.5]">{version.note || 'No note for this version.'}</p>
+                {d.decisions.filter((x) => x.v === version.v).map((x, i) => (
+                  <p key={i} className="text-[13.5px] text-muted">
+                    {PEOPLE[x.by].name} {x.decision === 'approved' ? 'approved this version' : 'asked for changes'} · {day(x.at)}
+                    {x.comment ? `: ${x.comment}` : ''}
+                  </p>
+                ))}
               </div>
             </motion.div>
           </AnimatePresence>
         </section>
 
         {/* Actions */}
-        {d.status === 'awaiting' && latest && (
+        {d.status === 'awaiting' && latest && !can('approve:deliverable') && (
+          <p className="rounded-[6px] border border-[var(--line-strong)] p-4 text-[14px] leading-[1.5] text-copy">
+            This is waiting for a decision from an administrator at {CLIENT.company}. You can still follow it and discuss it in Messages.
+          </p>
+        )}
+        {d.status === 'awaiting' && latest && can('approve:deliverable') && (
           <section className="flex flex-col gap-4 rounded-[6px] border border-[var(--line-strong)] p-5">
             <span className="lab !text-gold">Your review</span>
             <AnimatePresence mode="wait" initial={false}>
               {mode === 'idle' ? (
                 <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-wrap gap-2">
-                  <button className="btn btn-gold" onClick={() => dispatch({ type: 'approve', id: d.id })}>
+                  <button className="btn btn-gold" onClick={() => void dispatch({ type: 'approve', id: d.id })}>
                     <Icon name="check" size={16} /> Approve v{v}
                   </button>
                   <button className="btn btn-line" onClick={() => setMode('changes')}>
@@ -233,12 +135,6 @@ function Review({ d, onClose }: { d: Deliverable; onClose: () => void }) {
           </p>
         )}
 
-        <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-5">
-          <button className="btn btn-line self-start" disabled title="Downloads are switched off in this demo">
-            <Icon name="download" size={16} /> Download v{v}
-          </button>
-          <span className="text-[12px] text-muted">Downloads are switched off in this demo. In the live workspace every version stays available here.</span>
-        </div>
       </div>
     </>
   );

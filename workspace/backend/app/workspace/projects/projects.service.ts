@@ -21,7 +21,8 @@ import type {
 } from "../validation/schemas.js";
 import { DirectoryService } from "./directory.service.js";
 
-const asDate = (v: string | null | undefined) => (v ? new Date(v) : null);
+/** DATE columns take plain `YYYY-MM-DD` strings, so no timezone can shift a calendar day. */
+const asDate = (v: string | null | undefined) => v ?? null;
 
 @Injectable()
 export class ProjectsService {
@@ -257,7 +258,7 @@ export class ProjectsService {
       await this.requireProject(projectId);
       const m = await workspaceDb()
         .insertInto("workspace_milestones")
-        .values({ id: workspaceId("wms"), organization_id: org, project_id: projectId, phase_id: body.phaseId ?? null, title: body.title, due_on: new Date(body.dueOn) })
+        .values({ id: workspaceId("wms"), organization_id: org, project_id: projectId, phase_id: body.phaseId ?? null, title: body.title, due_on: body.dueOn })
         .returningAll()
         .executeTakeFirstOrThrow();
       await this.audit.record({ actorId, action: "workspace.milestone.created", resourceType: "workspace_milestone", resourceId: m.id, after: m });
@@ -270,7 +271,7 @@ export class ProjectsService {
     const result = await this.uow.transaction(async () => {
       const set: Record<string, unknown> = {};
       if (body.title !== undefined) set.title = body.title;
-      if (body.dueOn !== undefined) set.due_on = new Date(body.dueOn);
+      if (body.dueOn !== undefined) set.due_on = body.dueOn;
       if (body.phaseId !== undefined) set.phase_id = body.phaseId;
       if (body.completed !== undefined) set.completed_at = body.completed ? new Date() : null;
       const m = await workspaceDb().updateTable("workspace_milestones").set(set as never).where("id", "=", id).returningAll().executeTakeFirst();

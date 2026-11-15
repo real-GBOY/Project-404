@@ -3,10 +3,12 @@ import { AuditModule, EventsModule } from "@core/index.js";
 import { IdentityModule } from "@core/identity/identity.module.js";
 import { OrganizationsModule } from "@core/organizations/organizations.module.js";
 import { RbacModule } from "@core/rbac/rbac.module.js";
+import { MessagingModule } from "@core/messaging/messaging.module.js";
 import { ClientsService } from "./clients/clients.service.js";
 import { AccountsService } from "./clients/accounts.service.js";
 import { BootstrapService } from "./clients/bootstrap.service.js";
 import { DirectoryService } from "./projects/directory.service.js";
+import { ProjectConversationService } from "./projects/project-conversation.service.js";
 import { ProjectsService } from "./projects/projects.service.js";
 import { RequestsService } from "./requests/requests.service.js";
 import { DeliverablesService } from "./deliverables/deliverables.service.js";
@@ -22,7 +24,7 @@ import {
 
 /** The Workspace domain: client registry, projects, requests, deliverables, updates and internal notes. */
 @Module({
-  imports: [AuditModule, EventsModule, IdentityModule, OrganizationsModule, RbacModule],
+  imports: [AuditModule, EventsModule, IdentityModule, OrganizationsModule, RbacModule, MessagingModule],
   controllers: [
     ClientsController,
     DirectoryController,
@@ -38,6 +40,7 @@ import {
     BootstrapService,
     DirectoryService,
     ProjectsService,
+    ProjectConversationService,
     RequestsService,
     DeliverablesService,
     UpdatesService,

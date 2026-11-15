@@ -8,10 +8,10 @@ const toDate = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`);
 export function day(iso: string) {
   const d = toDate(iso);
   const s = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  return d.getFullYear() === 2026 ? s : `${s} ${d.getFullYear()}`;
+  return d.getFullYear() === new Date().getFullYear() ? s : `${s} ${d.getFullYear()}`;
 }
 
-/** Days from the demo's "today" to the date (negative = past). */
+/** Days from today to the date (negative = past). */
 export function daysTo(iso: string) {
   return Math.round((toDate(iso).getTime() - toDate(TODAY).getTime()) / 86_400_000);
 }

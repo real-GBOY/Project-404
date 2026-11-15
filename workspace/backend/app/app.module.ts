@@ -1,3 +1,4 @@
+import "./pg-types.js";
 import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 import {

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { CLIENT } from '../lib/data';
 import { when } from '../lib/format';
 import { useStore, type Route } from '../lib/store';
+import { useAuth } from '../lib/auth';
 import { Avatar, EASE, Icon, Logo, Sheet, SheetHead } from './ui';
 
 const NAV = [
@@ -33,6 +34,7 @@ function Badge({ n, dot = false }: { n?: number; dot?: boolean }) {
 }
 
 function Sidebar({ route }: { route: Route }) {
+  const { signOut } = useAuth();
   const badges = useBadges();
   const active = section(route);
   return (
@@ -77,10 +79,10 @@ function Sidebar({ route }: { route: Route }) {
       </nav>
 
       <div className="mt-auto flex flex-col gap-1 border-t border-[var(--line)] px-3 py-4">
-        <a href="#/messages/t-support" title="Support" className="flex h-11 items-center justify-center gap-3 rounded-[4px] text-[14px] text-muted transition-colors hover:bg-surface hover:text-cream lg:justify-start lg:px-3">
-          <Icon name="support" />
-          <span className="hidden lg:inline">Support</span>
-        </a>
+        <button onClick={() => void signOut()} title="Sign out" className="flex h-11 items-center justify-center gap-3 rounded-[4px] text-[14px] text-muted transition-colors hover:bg-surface hover:text-cream lg:justify-start lg:px-3">
+          <Icon name="close" />
+          <span className="hidden lg:inline">Sign out</span>
+        </button>
         <div className="mt-2 hidden items-center gap-3 px-3 lg:flex">
           <Avatar id={CLIENT.user.id} size={32} />
           <div className="min-w-0">
@@ -104,7 +106,7 @@ function TopBar({ onBell }: { onBell: () => void }) {
         </a>
         <span className="truncate font-display text-[14px] font-bold tracking-[-0.02em] md:hidden">{CLIENT.company}</span>
         <span className="lab hidden !text-[10.5px] md:inline">
-          Private to {CLIENT.company} · <span className="text-gold">Demo with sample data</span>
+          Private to {CLIENT.company}
         </span>
       </div>
       <div className="flex items-center gap-2">

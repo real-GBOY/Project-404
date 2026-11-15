@@ -281,6 +281,26 @@ describe.skipIf(!hasWorkspaceTestDb)("workspace workflow over HTTP", () => {
     expect((await call("PATCH", `/workspace/updates/${u.json.id}`, tokens.pmAcme, { title: "Edited" })).status).toBe(409);
   });
 
+  it("gives each project one shared conversation, even when asked for at the same time", async () => {
+    const asks = await Promise.all([1, 2, 3].map(() => call("POST", `/workspace/projects/${ids.project}/conversation`, tokens.acme)));
+    const found = new Set(asks.map((a) => a.json.conversationId));
+    expect(asks.every((a) => a.status === 200)).toBe(true);
+    expect(found.size).toBe(1);
+    const conversationId = [...found][0] as string;
+
+    // The client writes; the project's staff (added to the same thread) read it, and the client's colleague cannot be tricked in.
+    const sent = await call("POST", `/conversations/${conversationId}/messages`, tokens.acme, { body: "Can we move the review to Thursday?", clientMessageId: `cm-${stamp}-1` });
+    expect(sent.status, JSON.stringify(sent.json)).toBe(201);
+    const staffAsk = await call("POST", `/workspace/projects/${ids.project}/conversation`, tokens.pmAcme);
+    expect(staffAsk.json.conversationId).toBe(conversationId);
+    const read = await call("GET", `/conversations/${conversationId}/messages`, tokens.pmAcme);
+    expect(read.json.messages.map((m: Json) => m.body)).toEqual(["Can we move the review to Thursday?"]);
+
+    // Another client sees neither the project nor its thread.
+    expect((await call("POST", `/workspace/projects/${ids.project}/conversation`, tokens.globex)).status).toBe(404);
+    expect((await call("GET", `/conversations/${conversationId}/messages`, tokens.globex)).status).toBeGreaterThanOrEqual(400);
+  });
+
   it("keeps client data separate between clients", async () => {
     expect((await call("GET", "/workspace/projects", tokens.globex)).json).toEqual([]);
     expect((await call("GET", `/workspace/projects/${ids.project}`, tokens.globex)).status).toBe(404);

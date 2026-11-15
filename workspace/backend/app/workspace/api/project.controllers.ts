@@ -5,6 +5,7 @@ import { JwtAuthGuard } from "@core/http/jwt-auth.guard.js";
 import { PermissionGuard } from "@core/http/permission.guard.js";
 import type { Principal } from "@core/http/principal.js";
 import { ZodBody, ZodQuery } from "@core/http/zod.pipe.js";
+import { ProjectConversationService } from "../projects/project-conversation.service.js";
 import { ProjectsService } from "../projects/projects.service.js";
 import { RequestsService } from "../requests/requests.service.js";
 import { DeliverablesService } from "../deliverables/deliverables.service.js";
@@ -56,7 +57,10 @@ const guards = [JwtAuthGuard, PermissionGuard];
 @UseGuards(...guards)
 @Controller("workspace/projects")
 export class ProjectsController {
-  constructor(private readonly projects: ProjectsService) {}
+  constructor(
+    private readonly projects: ProjectsService,
+    private readonly conversations: ProjectConversationService,
+  ) {}
 
   @Get() @RequirePermission("read", "project")
   list() {
@@ -71,6 +75,12 @@ export class ProjectsController {
   @Get(":id/activity") @RequirePermission("read", "activity")
   activity(@Param("id") id: string) {
     return this.projects.activity(id);
+  }
+
+  /** The project's message thread (Core messaging), created on first use and kept in step with the team. */
+  @Post(":id/conversation") @HttpCode(200) @RequirePermission("read", "project")
+  conversation(@Param("id") id: string, @CurrentUser() u: Principal) {
+    return this.conversations.ensure(id, u.userId);
   }
 
   @Post() @HttpCode(201) @RequirePermission("create", "project")

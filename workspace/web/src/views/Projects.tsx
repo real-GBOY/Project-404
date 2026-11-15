@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import { CLIENT, PEOPLE, PROJECTS, type Project } from '../lib/data';
 import { day, relDays } from '../lib/format';
-import { go, projectById, useStore } from '../lib/store';
+import { go, projectById, useStore, useThreads } from '../lib/store';
 import { Avatar, AvatarStack, EASE, Empty, Icon, PageHead, Progress, Ring, Tag, View } from '../components/ui';
 import { Phases, Timeline } from './parts';
 import { ThreadView } from './Messages';
@@ -182,6 +182,12 @@ function PlanTab({ p }: { p: Project }) {
   );
 }
 
+function ConversationTab({ projectId }: { projectId: string }) {
+  const threads = useThreads();
+  const thread = threads.find((t) => t.projectId === projectId);
+  return thread ? <ThreadView thread={thread} compact /> : <Empty>Loading the conversation…</Empty>;
+}
+
 function TeamTab({ p }: { p: Project }) {
   return (
     <div className="grid gap-px overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--line)] sm:grid-cols-2">
@@ -249,7 +255,7 @@ function HistoryTab({ p }: { p: Project }) {
 }
 
 export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
-  const { s } = useStore();
+  useStore(); // re-render when the registries are reloaded
   const p = projectById(id);
   if (!p) {
     return (
@@ -259,7 +265,6 @@ export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
     );
   }
   const current = TABS.some(([k]) => k === tab) ? tab : 'overview';
-  const thread = s.threads.find((t) => t.projectId === p.id);
 
   return (
     <>
@@ -316,7 +321,7 @@ export function ProjectDetail({ id, tab }: { id: string; tab: string }) {
         )}
         {current === 'team' && <TeamTab p={p} />}
         {current === 'deliverables' && <DeliverablesTab p={p} />}
-        {current === 'conversation' && (thread ? <ThreadView thread={thread} compact /> : <Empty>No conversation yet.</Empty>)}
+        {current === 'conversation' && <ConversationTab projectId={p.id} />}
         {current === 'history' && <HistoryTab p={p} />}
       </View>
     </>

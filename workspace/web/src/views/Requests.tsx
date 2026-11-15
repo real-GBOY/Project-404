@@ -13,14 +13,14 @@ const TYPES: { t: RequestType; d: string }[] = [
 ];
 
 const STEPS = ['Submitted', 'Picked up', 'In progress', 'Done'];
-const stepOf = (r: ClientRequest) => (r.status === 'done' ? 3 : r.status === 'in-progress' ? 2 : r.status === 'awaiting-you' ? 1 : 0);
+const stepOf = (r: ClientRequest) => (r.status === 'done' ? 3 : r.status === 'in-progress' ? 2 : r.status === 'in-review' || r.status === 'awaiting-you' ? 1 : 0);
 
 function Row({ r }: { r: ClientRequest }) {
   const p = projectById(r.projectId);
   return (
     <a href={`#/requests/${r.id}`} className="group grid gap-3 border-b border-[var(--line)] px-1 py-5 transition-colors hover:bg-bg md:grid-cols-[90px_minmax(0,1fr)_170px_190px_20px] md:items-center md:gap-6 md:px-5">
       <span className="flex items-center justify-between gap-3 md:block">
-        <span className="font-mono text-[12px] text-muted">{r.id}</span>
+        <span className="font-mono text-[12px] text-muted">{r.ref}</span>
         <span className="md:hidden">
           <Tag kind="request" status={r.status} />
         </span>
@@ -54,7 +54,7 @@ function Detail({ r, onClose }: { r: ClientRequest; onClose: () => void }) {
   const step = stepOf(r);
   return (
     <>
-      <SheetHead eyebrow={`${r.id} · ${r.type}`} title={r.title} onClose={onClose} />
+      <SheetHead eyebrow={`${r.ref} · ${r.type}`} title={r.title} onClose={onClose} />
       <div className="flex flex-col gap-8 px-5 py-6 md:px-7">
         <div className="flex flex-wrap items-center gap-4">
           <Tag kind="request" status={r.status} />
@@ -75,16 +75,31 @@ function Detail({ r, onClose }: { r: ClientRequest; onClose: () => void }) {
 
         {r.status === 'awaiting-you' && (
           <div className="flex flex-col gap-4 rounded-[6px] border border-gold p-5">
-            <span className="lab !text-gold">Needs your go-ahead</span>
-            <p className="text-[15px] leading-[1.5]">{r.log[r.log.length - 1].text}</p>
+            <span className="lab !text-gold">Waiting on you</span>
+            <p className="text-[15px] leading-[1.5]">{r.log[r.log.length - 1]?.text}</p>
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-gold" onClick={() => dispatch({ type: 'go-ahead', id: r.id })}>
-                <Icon name="check" size={16} /> Go ahead
-              </button>
-              <a href={`#/messages/t-${r.projectId}`} className="btn btn-line">
-                Discuss first
+              <a href="#/messages" className="btn btn-gold">
+                Reply in Messages
               </a>
             </div>
+          </div>
+        )}
+
+        {r.approval === 'pending' && r.status !== 'cancelled' && (
+          <p className="rounded-[6px] border border-[var(--line-strong)] p-4 text-[14px] leading-[1.5] text-copy">
+            Your AURIC team is checking whether this is part of your current scope. If it isn't, AURIC will agree it with you and approve it before any work starts.
+          </p>
+        )}
+        {r.approval === 'approved' && r.type === 'Extra service' && (
+          <p className="rounded-[6px] border border-[var(--line-strong)] p-4 text-[14px] leading-[1.5] text-copy">
+            AURIC approved this as additional work{r.approvalNote ? `: ${r.approvalNote}` : '.'}
+          </p>
+        )}
+        {r.mine && ['submitted', 'in-review', 'awaiting-you'].includes(r.status) && (
+          <div>
+            <button className="btn btn-line" onClick={() => void dispatch({ type: 'cancel', id: r.id })}>
+              Cancel this request
+            </button>
           </div>
         )}
 
@@ -146,7 +161,6 @@ function Compose({ onClose, project }: { onClose: () => void; project?: string }
   const [detail, setDetail] = useState('');
   const [preferred, setPreferred] = useState('');
   const [priority, setPriority] = useState<'Normal' | 'High'>('Normal');
-  const [files, setFiles] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
 
   const ok = title.trim().length > 2 && detail.trim().length > 5;
@@ -160,7 +174,7 @@ function Compose({ onClose, project }: { onClose: () => void; project?: string }
         if (!ok) return;
         dispatch({
           type: 'request',
-          request: { projectId, type, title: title.trim(), detail: detail.trim(), preferred: preferred || undefined, priority, files },
+          request: { projectId, type, title: title.trim(), detail: detail.trim(), preferred: preferred || undefined, priority },
         });
         onClose();
       }}
@@ -206,30 +220,9 @@ function Compose({ onClose, project }: { onClose: () => void; project?: string }
 
         <label className="flex flex-col gap-2">
           <span className="lab">Details</span>
-          <textarea className="field min-h-[120px] resize-y" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="What should change, where, and why. Links help." aria-invalid={tried && detail.trim().length <= 5} />
+          <textarea className="field min-h-[120px] resize-y" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="What should change, where, and why. Paste links to anything we should look at." aria-invalid={tried && detail.trim().length <= 5} />
           {tried && detail.trim().length <= 5 && <span className="text-[12.5px] text-gold">Tell the team a little more.</span>}
         </label>
-
-        <div className="flex flex-col gap-2">
-          <span className="lab">Files and references</span>
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-dashed border-[var(--line-strong)] px-4 py-5 text-[14px] text-copy transition-colors hover:border-gold hover:text-gold">
-            <Icon name="clip" size={16} /> Attach files
-            <input type="file" multiple className="sr-only" onChange={(e) => setFiles([...files, ...Array.from(e.target.files ?? []).map((f) => f.name)])} />
-          </label>
-          {files.length > 0 && (
-            <ul className="flex flex-wrap gap-2">
-              {files.map((f, i) => (
-                <li key={f + i} className="flex items-center gap-2 rounded-[4px] border border-[var(--line)] py-1 pl-3 pr-1 text-[13px]">
-                  {f}
-                  <button type="button" aria-label={`Remove ${f}`} onClick={() => setFiles(files.filter((_, j) => j !== i))} className="grid h-7 w-7 place-items-center text-muted hover:text-gold">
-                    <Icon name="close" size={12} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <span className="text-[12px] text-muted">Demo: only the file names are kept. Nothing is uploaded.</span>
-        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <label className="flex flex-col gap-2">

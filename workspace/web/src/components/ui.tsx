@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, type ReactNode } from 'react';
-import { PEOPLE, type DeliverableStatus, type ProjectStatus, type RequestStatus } from '../lib/data';
+import { CLIENT, PEOPLE, type DeliverableStatus, type ProjectStatus, type RequestStatus } from '../lib/data';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -71,7 +71,7 @@ export function Icon({ name, size = 18, className = '' }: { name: keyof typeof P
 
 export function Avatar({ id, size = 28, ring = false }: { id: string; size?: number; ring?: boolean }) {
   const p = PEOPLE[id];
-  const client = id === 'rania';
+  const client = id === CLIENT.user.id;
   return (
     <span
       title={p ? `${p.name}, ${p.role}` : id}
@@ -136,9 +136,12 @@ const PROJECT_TAG: Record<ProjectStatus, [string, string]> = {
 };
 const REQUEST_TAG: Record<RequestStatus, [string, string]> = {
   submitted: ['Submitted', 'text-muted'],
+  'in-review': ['Being reviewed', 'text-muted'],
   'in-progress': ['In progress', 'text-gold'],
-  'awaiting-you': ['Needs your go-ahead', 'text-cream'],
+  'awaiting-you': ['Waiting on you', 'text-cream'],
   done: ['Done', 'text-ok'],
+  declined: ['Declined', 'text-muted'],
+  cancelled: ['Cancelled', 'text-muted'],
 };
 const DELIVERABLE_TAG: Record<DeliverableStatus, [string, string]> = {
   awaiting: ['Awaiting your review', 'text-cream'],
