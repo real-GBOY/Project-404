@@ -10,6 +10,7 @@ import { AccountsService } from "./clients/accounts.service.js";
 import { BootstrapService } from "./clients/bootstrap.service.js";
 import { DirectoryService } from "./projects/directory.service.js";
 import { ProjectConversationService } from "./projects/project-conversation.service.js";
+import { SunService } from "./projects/sun.service.js";
 import { ProjectsService } from "./projects/projects.service.js";
 import { RequestsService } from "./requests/requests.service.js";
 import { DeliverablesService } from "./deliverables/deliverables.service.js";
@@ -20,6 +21,7 @@ import {
   DeliverablesController,
   ProjectsController,
   RequestsController,
+  SunsController,
   UpdatesController,
 } from "./api/project.controllers.js";
 
@@ -37,6 +39,7 @@ import {
     RequestsController,
     DeliverablesController,
     UpdatesController,
+    SunsController,
   ],
   providers: [
     ClientScope,
@@ -45,6 +48,7 @@ import {
     BootstrapService,
     DirectoryService,
     ProjectsService,
+    SunService,
     ProjectConversationService,
     RequestsService,
     DeliverablesService,

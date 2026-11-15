@@ -8,6 +8,7 @@ import { Avatar, EASE, Icon, Logo, Sheet, SheetHead } from './ui';
 
 const NAV = [
   { key: 'overview', label: 'Overview', href: '#/' },
+  { key: 'sun', label: 'Sun View', href: '#/sun' },
   { key: 'projects', label: 'Projects', href: '#/projects' },
   { key: 'requests', label: 'Requests', href: '#/requests' },
   { key: 'deliverables', label: 'Deliverables', href: '#/deliverables' },
@@ -50,7 +51,7 @@ function Sidebar({ route }: { route: Route }) {
 
       <div className="hidden px-6 pb-2 pt-7 lg:block">
         <span className="lab">Workspace</span>
-        <div className="mt-2 font-display text-[15px] font-bold tracking-[-0.02em]">{CLIENT.company}</div>
+        <div className="mt-2 font-display text-[15px] font-normal tracking-[-0.005em]">{CLIENT.company}</div>
       </div>
 
       <nav className="flex flex-col gap-1 px-3 pt-4 lg:pt-3" aria-label="Workspace">
@@ -104,7 +105,7 @@ function TopBar({ onBell }: { onBell: () => void }) {
         <a href="#/" className="md:hidden">
           <Logo word={false} />
         </a>
-        <span className="truncate font-display text-[14px] font-bold tracking-[-0.02em] md:hidden">{CLIENT.company}</span>
+        <span className="truncate font-display text-[14px] font-normal tracking-[-0.005em] md:hidden">{CLIENT.company}</span>
         <span className="lab hidden !text-[10.5px] md:inline">
           Private to {CLIENT.company}
         </span>

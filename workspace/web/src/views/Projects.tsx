@@ -50,7 +50,7 @@ export function ProjectList() {
               <a href={`#/projects/${p.id}`} className="group panel grid gap-5 p-5 transition-colors hover:border-[var(--line-strong)] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_24px] lg:items-center lg:gap-6 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:bg-transparent lg:hover:bg-bg">
                 <span className="flex min-w-0 flex-col gap-2">
                   <span className="lab !text-[10px]">{p.category}</span>
-                  <span className="font-display text-[20px] font-bold leading-none tracking-[-0.035em] transition-colors group-hover:text-gold">{p.name}</span>
+                  <span className="font-display text-[20px] font-normal leading-none tracking-[-0.005em] transition-colors group-hover:text-gold">{p.name}</span>
                   <Tag kind="project" status={p.status} />
                 </span>
                 <span className="text-[14px] text-copy">
@@ -97,7 +97,7 @@ function OverviewTab({ p }: { p: Project }) {
       <div className="flex flex-col gap-8">
         <section className="flex flex-col gap-3">
           <h3 className="lab">About this project</h3>
-          <p className="font-display text-[19px] font-medium leading-[1.4] tracking-[-0.015em] text-cream md:text-[22px]">{p.summary}</p>
+          <p className="font-display text-[19px] font-medium leading-[1.4] tracking-[-0.005em] text-cream md:text-[22px]">{p.summary}</p>
         </section>
         <section className="flex flex-col gap-1">
           <h3 className="lab mb-2">Objectives</h3>
@@ -203,7 +203,7 @@ function TeamTab({ p }: { p: Project }) {
             <div className="flex items-center gap-4">
               <Avatar id={m.id} size={48} />
               <div className="min-w-0">
-                <div className="font-display text-[17px] font-bold tracking-[-0.02em]">{person.name}</div>
+                <div className="font-display text-[17px] font-normal tracking-[-0.005em]">{person.name}</div>
                 <div className="text-[13px] text-muted">{person.role}</div>
               </div>
               {i === 0 && <span className="tag ml-auto !text-[9.5px] text-gold">Main contact</span>}

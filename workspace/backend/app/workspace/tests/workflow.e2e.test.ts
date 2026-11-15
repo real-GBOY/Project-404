@@ -297,6 +297,53 @@ describe.skipIf(!hasWorkspaceTestDb)("workspace workflow over HTTP", () => {
     ]);
   });
 
+  it("lights the client's sun: core at contract, rays as deliverables ship, and announces a completed sun", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    await call("PATCH", `/workspace/projects/${ids.project}`, tokens.pmAcme, { contractSignedOn: today, coreServices: ["media"] });
+
+    // Ray 1: tied to the deliverable the client already approved, a core service, so long and lit.
+    const r1 = await call("POST", `/workspace/projects/${ids.project}/milestones`, tokens.pmAcme, { title: "Film delivered", dueOn: today, ray: 1, service: "media", deliverableId: ids.del });
+    expect(r1.status, JSON.stringify(r1.json)).toBe(201);
+    // Ray 2: no deliverable, lights when completed. Ray 3: tied to a draft the client cannot see.
+    const r2 = await call("POST", `/workspace/projects/${ids.project}/milestones`, tokens.pmAcme, { title: "Kick-off", dueOn: today, ray: 2, service: "strategy" });
+    await call("PATCH", `/workspace/projects/milestones/${r2.json.id}`, tokens.pmAcme, { completed: true });
+    const draft = await call("POST", "/workspace/deliverables", tokens.pmAcme, { projectId: ids.project, title: "Cut-down", kind: "video", firstVersion: { externalUrl: "https://example.test/cutdown" } });
+    await call("POST", `/workspace/projects/${ids.project}/milestones`, tokens.pmAcme, { title: "Social cut-down", dueOn: today, ray: 3, deliverableId: draft.json.id });
+
+    // One milestone per ray.
+    expect((await call("POST", `/workspace/projects/${ids.project}/milestones`, tokens.pmAcme, { title: "Dup", dueOn: today, ray: 2 })).status).toBe(409);
+
+    const sun = await call("GET", `/workspace/projects/${ids.project}/sun`, tokens.acme);
+    expect(sun.status).toBe(200);
+    expect(sun.json).toMatchObject({ coreLit: true, raysLit: 2, raysTotal: 3, complete: false });
+    expect(sun.json.missionLabel).toMatch(/^MISSION \d{3} — BRAND FILM$/);
+    expect(sun.json.rays.map((r: Json) => [r.ray, r.phase, r.lit, r.long])).toEqual([[1, "Dawn", true, true], [2, "Dawn", true, false], [3, "Dawn", false, false]]);
+    expect(sun.json.rays[2].deliverable).toBeNull(); // the client does not learn about the draft
+    expect(sun.json.nextStep).toMatchObject({ ray: 3 });
+
+    // Ship ray 3, then complete the remaining nine rays: the twelfth lights the sun.
+    await call("POST", `/workspace/deliverables/${draft.json.id}/publish`, tokens.pmAcme);
+    await call("POST", `/workspace/deliverables/${draft.json.id}/decision`, tokens.acme, { decision: "approved" });
+    for (let ray = 4; ray <= 12; ray++) {
+      const m = await call("POST", `/workspace/projects/${ids.project}/milestones`, tokens.pmAcme, { title: `Step ${ray}`, dueOn: today, ray });
+      await call("PATCH", `/workspace/projects/milestones/${m.json.id}`, tokens.pmAcme, { completed: true });
+    }
+    const done = await call("GET", `/workspace/projects/${ids.project}/sun`, tokens.acme);
+    expect(done.json).toMatchObject({ raysLit: 12, raysTotal: 12, complete: true });
+    expect(done.json.rays.map((r: Json) => r.phase)).toEqual(["Dawn", "Dawn", "Dawn", "Rise", "Rise", "Rise", "Noon", "Noon", "Noon", "Radiate", "Radiate", "Radiate"]);
+    const activity = await call("GET", `/workspace/projects/${ids.project}/activity`, tokens.acme);
+    const texts = activity.json.map((a: Json) => a.text);
+    expect(texts.filter((t: string) => t.startsWith("A new sun is lit"))).toHaveLength(1);
+    expect(texts.some((t: string) => t.startsWith("Ray 1 lit"))).toBe(false); // ray 1 was already lit when tied, not newly lit
+    expect(texts.some((t: string) => t.startsWith("Ray 3 lit"))).toBe(true);
+
+    // Suns list for the client, and Mission Control's directory row for AURIC.
+    const suns = await call("GET", "/workspace/suns", tokens.acme);
+    expect(suns.json.find((x: Json) => x.projectId === ids.project).complete).toBe(true);
+    const dir = await call("GET", "/workspace/directory", tokens.admin);
+    expect(dir.json.find((r: Json) => r.projectId === ids.project)).toMatchObject({ raysLit: 12, sunComplete: true, coreLit: true });
+  });
+
   it("shows client-facing updates only after an attributed publish", async () => {
     const u = await call("POST", "/workspace/updates", tokens.pmAcme, { projectId: ids.project, title: "Rough cut is in", body: "Reviewing internally." });
     expect(u.status).toBe(201);

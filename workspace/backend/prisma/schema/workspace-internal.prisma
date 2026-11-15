@@ -52,5 +52,10 @@ model workspace_project_directory {
   due_on                  DateTime? @db.Date
   open_requests           Int       @default(0)
   awaiting_review         Int       @default(0)
+  mission_no              Int?
+  rays_lit                Int      @default(0)
+  rays_total              Int      @default(0)
+  core_lit                Boolean  @default(false)
+  sun_complete            Boolean  @default(false)
   updated_at              DateTime  @default(now()) @db.Timestamptz(6)
 }

@@ -13,9 +13,11 @@ import { ProjectDetail, ProjectList } from './views/Projects';
 import Requests from './views/Requests';
 import Deliverables from './views/Deliverables';
 import Messages from './views/Messages';
+import SunView from './views/SunView';
 
 const TITLES: Record<Route['view'], string> = {
   overview: 'Overview',
+  sun: 'Sun View',
   projects: 'Projects',
   project: 'Project',
   requests: 'Requests',
@@ -27,6 +29,8 @@ function Screen({ route }: { route: Route }) {
   switch (route.view) {
     case 'overview':
       return <Overview />;
+    case 'sun':
+      return <SunView />;
     case 'projects':
       return <ProjectList />;
     case 'project':

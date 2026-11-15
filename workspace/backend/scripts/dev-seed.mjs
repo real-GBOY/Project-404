@@ -278,4 +278,106 @@ await note(await ensureClient("Demo Client"), "Invoices are paid on 30-day terms
 await note(second, "Small team, decisions are quick. Sam is the only approver.");
 await note(third, "Early stage. Budget not confirmed yet.");
 
+// ── The Client Sun: contract date, core services, and twelve rays per project ─────────────
+/**
+ * Give an existing project its sun. Idempotent: a project that already has any ray planned is left alone.
+ * rays: [ray, title, service, { due, done?, deliverable? }]. A ray tied to a deliverable lights when that
+ * deliverable is approved; otherwise it lights when its milestone is completed (done: true).
+ */
+async function applySun(clientName, projectName, { contract, services, rays }) {
+  const staff = await signIn(adminEmail, adminPassword, clientName);
+  const project = (await call("GET", "/workspace/projects", staff)).find((p) => p.name === projectName);
+  if (!project) return log(`${clientName}: no "${projectName}" for a sun`);
+  const detail = await call("GET", `/workspace/projects/${project.id}`, staff);
+  if (detail.milestones.some((m) => m.ray != null)) return log(`${clientName}: "${projectName}" already has a sun, skipped`);
+
+  await call("PATCH", `/workspace/projects/${project.id}`, staff, { contractSignedOn: contract == null ? null : day(contract), coreServices: services });
+  const deliverables = await call("GET", `/workspace/deliverables?projectId=${project.id}`, staff);
+  const byTitle = new Map(detail.milestones.map((m) => [m.title.toLowerCase(), m]));
+  const toComplete = [];
+  for (const [ray, title, service, opts] of rays) {
+    let m = byTitle.get(title.toLowerCase());
+    if (!m) m = await call("POST", `/workspace/projects/${project.id}/milestones`, staff, { title, dueOn: day(opts.due) });
+    const deliverable = opts.deliverable ? deliverables.find((d) => d.title === opts.deliverable) : null;
+    await call("PATCH", `/workspace/projects/milestones/${m.id}`, staff, { ray, service, deliverableId: deliverable?.id ?? null });
+    if (opts.done && !deliverable && !m.completedAt) toComplete.push(m.id);
+  }
+  // Completing after planning, so each newly lit ray (and a completed sun) is announced in the activity feed.
+  for (const id of toComplete) await call("PATCH", `/workspace/projects/milestones/${id}`, staff, { completed: true });
+  log(`${clientName}: "${projectName}" sun planned (${rays.length} rays)`);
+}
+
+await applySun("Demo Client", "Booking website", {
+  contract: -62,
+  services: ["software", "design"],
+  rays: [
+    [1, "Discovery workshop", "strategy", { due: -55, done: true }],
+    [2, "Sitemap and content plan approved", "content", { due: -48, done: true }],
+    [3, "Booking flow wireframes approved", "design", { due: -43, done: true }],
+    [4, "Design signed off", "design", { due: -18, deliverable: "Home page design" }],
+    [5, "Home page on staging", "software", { due: -7, done: true }],
+    [6, "Room pages on staging", "software", { due: 6, deliverable: "Room page on staging" }],
+    [7, "Booking end to end", "software", { due: 14 }],
+    [8, "Launch", "software", { due: 35 }],
+    [9, "Launch press release", "pr", { due: 36 }],
+    [10, "First-month growth report", "strategy", { due: 65 }],
+    [11, "AI concierge pilot", "ai", { due: 80 }],
+    [12, "Case study published", "media", { due: 95 }],
+  ],
+});
+
+await applySun("Demo Client", "Autumn brand refresh", {
+  contract: -125,
+  services: ["design"],
+  rays: [
+    [1, "Brand audit", "strategy", { due: -118, done: true }],
+    [2, "Moodboards", "design", { due: -112, done: true }],
+    [3, "Direction approved", "design", { due: -90, done: true }],
+    [4, "Logo explorations", "design", { due: -80, done: true }],
+    [5, "Palette and type", "design", { due: -60, done: true }],
+    [6, "Lockup refined", "design", { due: -50, done: true }],
+    [7, "Print proofs", "design", { due: -40, done: true }],
+    [8, "Screen guidelines", "content", { due: -32, done: true }],
+    [9, "Launch announcement", "pr", { due: -28, done: true }],
+    [10, "Team handover", "strategy", { due: -24, done: true }],
+    [11, "Templates delivered", "design", { due: -22, done: true }],
+    [12, "Final files delivered", "design", { due: -20, deliverable: "Final logo pack" }],
+  ],
+});
+
+await applySun("Demo Client", "Brand film", {
+  contract: -16,
+  services: ["media", "pr"],
+  rays: [
+    [1, "Treatment approved", "media", { due: -12, done: true }],
+    [2, "Shoot wrapped", "media", { due: -6, done: true }],
+    [3, "First cut", "media", { due: -3, deliverable: "Film, first cut" }],
+    [4, "Second cut", "media", { due: -1, deliverable: "Film, second cut" }],
+    [5, "Final cut", "media", { due: 0, deliverable: "Film, final cut" }],
+    [6, "Social cut-downs", "media", { due: 10 }],
+    [7, "Press screening", "pr", { due: 20 }],
+  ],
+});
+
+await applySun("Second Co", "Mobile app", {
+  contract: -31,
+  services: ["software", "ai"],
+  rays: [
+    [1, "User interviews", "strategy", { due: -20, done: true }],
+    [2, "Prototype tested with customers", "design", { due: -10, done: true }],
+    [3, "Clickable prototype approved", "design", { due: -2, deliverable: "Clickable prototype" }],
+    [4, "Beta to staff", "software", { due: 40 }],
+    [5, "Smart reorder (AI)", "ai", { due: 55 }],
+  ],
+});
+
+await applySun("Third Co", "Launch campaign", {
+  contract: null,
+  services: ["strategy", "pr"],
+  rays: [
+    [1, "Research readout", "strategy", { due: 10 }],
+    [2, "Positioning approved", "strategy", { due: 20 }],
+  ],
+});
+
 log("\nDone. Sign in with the test accounts card at http://localhost:5180/");

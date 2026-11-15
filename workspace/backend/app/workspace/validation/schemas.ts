@@ -32,6 +32,7 @@ export const addStaffSchema = z.object({
 });
 
 // ── Projects ────────────────────────────────────────────────────────────────
+const service = z.enum(["media", "pr", "ai", "software", "design", "strategy", "content"]);
 const projectKind = z.enum(["video", "design", "content", "website", "app", "system", "strategy", "other"]);
 export const createProjectSchema = z.object({
   name: text(200),
@@ -41,6 +42,8 @@ export const createProjectSchema = z.object({
   startOn: date.nullish(),
   dueOn: date.nullish(),
   ownerUserId: z.string().min(1).optional(),
+  contractSignedOn: date.nullish(),
+  coreServices: z.array(service).max(7).default([]),
 });
 export const updateProjectSchema = z
   .object({
@@ -53,6 +56,8 @@ export const updateProjectSchema = z
     startOn: date.nullable(),
     dueOn: date.nullable(),
     ownerUserId: z.string().min(1),
+    contractSignedOn: date.nullable(),
+    coreServices: z.array(service).max(7),
   })
   .partial();
 export const addTeamMemberSchema = z.object({ userId: z.string().min(1), memberRole: text(80) });
@@ -64,9 +69,25 @@ export const createPhaseSchema = z.object({
   endsOn: date.nullish(),
 });
 export const updatePhaseSchema = createPhaseSchema.partial();
-export const createMilestoneSchema = z.object({ title: text(200), dueOn: date, phaseId: z.string().min(1).nullish() });
+const ray = z.number().int().min(1).max(12);
+export const createMilestoneSchema = z.object({
+  title: text(200),
+  dueOn: date,
+  phaseId: z.string().min(1).nullish(),
+  ray: ray.nullish(),
+  service: service.nullish(),
+  deliverableId: z.string().min(1).nullish(),
+});
 export const updateMilestoneSchema = z
-  .object({ title: text(200), dueOn: date, phaseId: z.string().min(1).nullable(), completed: z.boolean() })
+  .object({
+    title: text(200),
+    dueOn: date,
+    phaseId: z.string().min(1).nullable(),
+    completed: z.boolean(),
+    ray: ray.nullable(),
+    service: service.nullable(),
+    deliverableId: z.string().min(1).nullable(),
+  })
   .partial();
 export const createTaskSchema = z.object({
   title: text(300),

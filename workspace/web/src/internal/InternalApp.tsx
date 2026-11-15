@@ -34,7 +34,7 @@ function useHash() {
 }
 
 const NAV_AURIC = [
-  { key: '', label: 'Directory', href: '#/', icon: 'overview', perm: 'read:directory' },
+  { key: '', label: 'Mission Control', href: '#/', icon: 'sun', perm: 'read:directory' },
   { key: 'clients', label: 'Clients', href: '#/clients', icon: 'projects', perm: '' },
   { key: 'team', label: 'Team', href: '#/team', icon: 'messages', perm: 'manage_team:project' },
 ];
@@ -110,7 +110,7 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
             </a>
             <div className="hidden px-6 pb-2 pt-7 lg:block">
               <span className="lab !text-gold">{ctx.kind === 'internal' ? 'AURIC team' : 'Working in client'}</span>
-              <div className="mt-2 font-display text-[15px] font-bold tracking-[-0.02em]">{ctx.organizationName}</div>
+              <div className="mt-2 font-display text-[15px] font-normal tracking-[-0.005em]">{ctx.organizationName}</div>
             </div>
             <nav className="flex flex-col gap-1 px-3 pt-4 lg:pt-3" aria-label="Internal">
               {nav.map((n) => (
@@ -161,7 +161,7 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
 
           <AnimatePresence>
             {toast && (
-              <motion.div role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-[4px] border border-[var(--line-strong)] bg-surface px-5 py-3 text-[14px] shadow-lg">
+              <motion.div role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-[4px] border border-[var(--line-strong)] bg-surface px-5 py-3 text-[14px]">
                 {toast}
               </motion.div>
             )}

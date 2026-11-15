@@ -20,6 +20,16 @@ import type {
   UpdateTaskBody,
 } from "../validation/schemas.js";
 import { DirectoryService } from "./directory.service.js";
+import { SunService } from "./sun.service.js";
+
+/** A second milestone on the same ray hits the unique index: say so plainly. */
+const rayTaken = (err: unknown) => {
+  const e = err as { code?: string; constraint?: string };
+  if (e.code === "23505" && e.constraint === "workspace_milestones_ray_uq") {
+    return Conflict("workspace.ray_taken", "That ray already has a milestone. Choose another ray or clear the other one first.");
+  }
+  return err;
+};
 
 /** DATE columns take plain `YYYY-MM-DD` strings, so no timezone can shift a calendar day. */
 const asDate = (v: string | null | undefined) => v ?? null;
@@ -28,6 +38,7 @@ const asDate = (v: string | null | undefined) => v ?? null;
 export class ProjectsService {
   constructor(
     private readonly directory: DirectoryService,
+    private readonly sun: SunService,
     @Inject(AUDIT_LOGGER) private readonly audit: IAuditLogger,
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
@@ -132,6 +143,8 @@ export class ProjectsService {
           due_on: asDate(body.dueOn),
           owner_user_id: owner,
           created_by: actorId,
+          contract_signed_on: asDate(body.contractSignedOn),
+          core_services: JSON.stringify(body.coreServices) as never,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -163,6 +176,8 @@ export class ProjectsService {
       if (body.startOn !== undefined) set.start_on = asDate(body.startOn);
       if (body.dueOn !== undefined) set.due_on = asDate(body.dueOn);
       if (body.ownerUserId !== undefined) set.owner_user_id = body.ownerUserId;
+      if (body.contractSignedOn !== undefined) set.contract_signed_on = asDate(body.contractSignedOn);
+      if (body.coreServices !== undefined) set.core_services = JSON.stringify(body.coreServices);
       const after = await workspaceDb().updateTable("workspace_projects").set(set as never).where("id", "=", id).returningAll().executeTakeFirstOrThrow();
       if (body.status && body.status !== before.status) {
         await recordActivity({ projectId: id, actorId, kind: "project_status", text: `Project status changed to ${body.status}.` });
@@ -260,9 +275,22 @@ export class ProjectsService {
       await this.requireProject(projectId);
       const m = await workspaceDb()
         .insertInto("workspace_milestones")
-        .values({ id: workspaceId("wms"), organization_id: org, project_id: projectId, phase_id: body.phaseId ?? null, title: body.title, due_on: body.dueOn })
+        .values({
+          id: workspaceId("wms"),
+          organization_id: org,
+          project_id: projectId,
+          phase_id: body.phaseId ?? null,
+          title: body.title,
+          due_on: body.dueOn,
+          ray: body.ray ?? null,
+          service: body.service ?? null,
+          deliverable_id: body.deliverableId ?? null,
+        })
         .returningAll()
-        .executeTakeFirstOrThrow();
+        .executeTakeFirstOrThrow()
+        .catch((e: unknown) => {
+          throw rayTaken(e);
+        });
       await this.audit.record({ actorId, action: "workspace.milestone.created", resourceType: "workspace_milestone", resourceId: m.id, after: m });
       return camel(m);
     });
@@ -276,9 +304,25 @@ export class ProjectsService {
       if (body.dueOn !== undefined) set.due_on = body.dueOn;
       if (body.phaseId !== undefined) set.phase_id = body.phaseId;
       if (body.completed !== undefined) set.completed_at = body.completed ? new Date() : null;
-      const m = await workspaceDb().updateTable("workspace_milestones").set(set as never).where("id", "=", id).returningAll().executeTakeFirst();
+      if (body.ray !== undefined) set.ray = body.ray;
+      if (body.service !== undefined) set.service = body.service;
+      if (body.deliverableId !== undefined) set.deliverable_id = body.deliverableId;
+      const before = await workspaceDb().selectFrom("workspace_milestones").select(["completed_at"]).where("id", "=", id).executeTakeFirst();
+      const m = await workspaceDb()
+        .updateTable("workspace_milestones")
+        .set(set as never)
+        .where("id", "=", id)
+        .returningAll()
+        .executeTakeFirst()
+        .catch((e: unknown) => {
+          throw rayTaken(e);
+        });
       if (!m) throw NotFound("workspace.milestone_not_found", "Milestone not found.");
-      if (body.completed) await recordActivity({ projectId: m.project_id, actorId, kind: "milestone_reached", text: `Milestone reached: ${m.title}.` });
+      if (body.completed && !before?.completed_at) {
+        await recordActivity({ projectId: m.project_id, actorId, kind: "milestone_reached", text: `Milestone reached: ${m.title}.` });
+        // A ray with no deliverable lights when its milestone is complete.
+        if (m.ray != null && m.deliverable_id == null) await this.sun.announce(m.project_id, actorId, [{ ray: m.ray, title: m.title }]);
+      }
       await this.audit.record({ actorId, action: "workspace.milestone.updated", resourceType: "workspace_milestone", resourceId: id, after: m });
       return m;
     });

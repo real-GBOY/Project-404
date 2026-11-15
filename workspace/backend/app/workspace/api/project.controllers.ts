@@ -7,6 +7,7 @@ import type { Principal } from "@core/http/principal.js";
 import { ZodBody, ZodQuery } from "@core/http/zod.pipe.js";
 import { ProjectConversationService } from "../projects/project-conversation.service.js";
 import { ProjectsService } from "../projects/projects.service.js";
+import { SunService } from "../projects/sun.service.js";
 import { RequestsService } from "../requests/requests.service.js";
 import { DeliverablesService } from "../deliverables/deliverables.service.js";
 import { UpdatesService } from "../updates/updates.service.js";
@@ -60,6 +61,7 @@ export class ProjectsController {
   constructor(
     private readonly projects: ProjectsService,
     private readonly conversations: ProjectConversationService,
+    private readonly sun: SunService,
   ) {}
 
   @Get() @RequirePermission("read", "project")
@@ -70,6 +72,12 @@ export class ProjectsController {
   @Get(":id") @RequirePermission("read", "project")
   get(@Param("id") id: string) {
     return this.projects.get(id);
+  }
+
+  /** The project's sun: core, twelve rays, mission log. */
+  @Get(":id/sun") @RequirePermission("read", "project")
+  projectSun(@Param("id") id: string) {
+    return this.sun.forProject(id);
   }
 
   @Get(":id/activity") @RequirePermission("read", "activity")
@@ -245,5 +253,19 @@ export class UpdatesController {
   @Post(":id/publish") @HttpCode(200) @RequirePermission("publish", "update")
   publish(@Param("id") id: string, @CurrentUser() u: Principal) {
     return this.updates.publish(id, u.userId);
+  }
+}
+
+/** Every sun in the current organization: the client's Sun View, and a staff member's view of one client. */
+@ApiTags("workspace · projects")
+@ApiBearerAuth("access-token")
+@UseGuards(...guards)
+@Controller("workspace/suns")
+export class SunsController {
+  constructor(private readonly sun: SunService) {}
+
+  @Get() @RequirePermission("read", "project")
+  list() {
+    return this.sun.all();
   }
 }

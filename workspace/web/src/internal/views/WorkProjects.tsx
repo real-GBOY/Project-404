@@ -4,6 +4,7 @@ import { useAuth } from '../../lib/auth';
 import { api } from '../../lib/api';
 import { del, ErrorNote, Field, Loading, patch, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
+import SunSetup from './SunSetup';
 
 type Project = { id: string; name: string; kind: string; status: string; progressPct: number; dueOn: string | null; summary: string };
 
@@ -54,20 +55,23 @@ export function WorkProjects() {
 }
 
 type Detail = Project & {
+  missionNo: number | null;
+  contractSignedOn: string | null;
+  coreServices: string[] | string;
   phases: { id: string; name: string; status: string }[];
-  milestones: { id: string; title: string; dueOn: string; completedAt: string | null; phaseId: string | null }[];
+  milestones: { id: string; title: string; dueOn: string; completedAt: string | null; phaseId: string | null; ray: number | null; service: string | null; deliverableId: string | null }[];
   tasks: { id: string; title: string; phaseId: string | null; ownerUserId: string | null; dueOn: string | null; completedAt: string | null; clientVisible: boolean }[];
   team: { userId: string; memberRole: string; kind: string; displayName: string }[];
 };
 type Activity = { id: string; actorId: string; kind: string; text: string; createdAt: string; clientVisible: boolean };
 type OrgMember = { userId: string; email: string; displayName: string; kind: string; roles: string[] };
 
-const TABS = ['plan', 'team', 'conversation', 'activity'] as const;
+const TABS = ['sun', 'plan', 'team', 'conversation', 'activity'] as const;
 
 export function ProjectDetail({ id }: { id: string }) {
   const { can } = useInternal();
   const proj = useLoad<Detail>(`/workspace/projects/${id}`);
-  const [tab, setTab] = useState<(typeof TABS)[number]>('plan');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('sun');
   const { act } = useAct();
 
   if (proj.loading && !proj.data) return <Loading what="Loading project" />;
@@ -77,7 +81,7 @@ export function ProjectDetail({ id }: { id: string }) {
   return (
     <>
       <a href="#/work/projects" className="lab mb-5 inline-block hover:!text-gold">← Projects</a>
-      <PageHead eyebrow={`${p.kind} project`} title={p.name}>
+      <PageHead eyebrow={`Mission ${String(p.missionNo ?? 0).padStart(3, '0')} · ${p.kind}`} title={p.name}>
         <div className="flex items-center gap-3">
           <span className="text-[13px] text-muted">{p.progressPct}% · due {shortDate(p.dueOn)}</span>
           {can('update:project') ? (
@@ -92,6 +96,15 @@ export function ProjectDetail({ id }: { id: string }) {
       <div role="tablist" className="mb-6 flex gap-2">
         {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} className="chip capitalize" onClick={() => setTab(t)}>{t}</button>)}
       </div>
+      {tab === 'sun' && (
+        <SunSetup
+          projectId={id}
+          milestones={p.milestones}
+          contractSignedOn={p.contractSignedOn}
+          coreServices={Array.isArray(p.coreServices) ? p.coreServices : JSON.parse(p.coreServices || '[]')}
+          reloadProject={proj.reload}
+        />
+      )}
       {tab === 'plan' && <Plan p={p} reload={proj.reload} />}
       {tab === 'team' && <Team p={p} reload={proj.reload} />}
       {tab === 'conversation' && <StaffThread projectId={id} />}

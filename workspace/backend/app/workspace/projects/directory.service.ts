@@ -7,6 +7,7 @@ import { workspaceDb } from "../db/executor.js";
 import { workspaceId } from "../shared/ids.js";
 import type { Principal } from "@core/http/principal.js";
 import { ClientScope } from "../shared/client-scope.service.js";
+import { SunService } from "./sun.service.js";
 import { camelAll } from "../shared/support.js";
 
 const log = moduleLogger("workspace-directory");
@@ -19,7 +20,10 @@ const log = moduleLogger("workspace-directory");
  */
 @Injectable()
 export class DirectoryService {
-  constructor(private readonly scope: ClientScope) {}
+  constructor(
+    private readonly scope: ClientScope,
+    private readonly sun: SunService,
+  ) {}
 
   /** The projects of the clients this staff member may see (all of them for administrators). */
   async list(p: Principal) {
@@ -67,7 +71,14 @@ export class DirectoryService {
         const total = Number(s.total);
         const progress = project.manual_progress_pct ?? (total === 0 ? 0 : Math.round((100 * Number(s.done)) / total));
 
+        // System context: the full sun, including rays whose deliverables are still drafts (not lit either way).
+        const sun = await this.sun.compute(projectId);
         const values = {
+          mission_no: sun.missionNo,
+          rays_lit: sun.raysLit,
+          rays_total: sun.raysTotal,
+          core_lit: sun.coreLit,
+          sun_complete: sun.complete,
           client_name: client.name,
           project_name: project.name,
           status: project.status,

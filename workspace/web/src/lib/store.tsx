@@ -191,6 +191,7 @@ export const projectById = (id: string) => PROJECTS.find((p) => p.id === id);
 
 export type Route =
   | { view: 'overview' }
+  | { view: 'sun' }
   | { view: 'projects' }
   | { view: 'project'; id: string; tab: string }
   | { view: 'requests'; id?: string; compose?: boolean; project?: string }
@@ -207,6 +208,8 @@ export function parse(hash: string): Route {
       return b === 'new'
         ? { view: 'requests', compose: true, project: new URLSearchParams(query).get('project') ?? undefined }
         : { view: 'requests', id: b };
+    case 'sun':
+      return { view: 'sun' };
     case 'deliverables':
       return { view: 'deliverables', id: b };
     case 'messages':

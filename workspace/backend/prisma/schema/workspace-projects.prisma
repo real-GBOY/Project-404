@@ -23,6 +23,12 @@ model workspace_projects {
   due_on           DateTime? @db.Date
   /// The AURIC project owner (a staff user).
   owner_user_id    String
+  /// AURIC-wide mission number (MISSION 004), assigned by a trigger on insert.
+  mission_no       Int?
+  /// The day the contract was signed: the sun's core lights from this date.
+  contract_signed_on DateTime? @db.Date
+  /// Core services bought (JSON array of 'media' | 'pr' | 'ai' | 'software' | 'design' | 'strategy' | 'content'); their rays are drawn longer.
+  core_services    Json      @default("[]")
   created_by       String
   created_at       DateTime  @default(now()) @db.Timestamptz(6)
   updated_at       DateTime  @default(now()) @db.Timestamptz(6)
@@ -63,6 +69,12 @@ model workspace_milestones {
   title            String
   due_on           DateTime  @db.Date
   completed_at     DateTime? @db.Timestamptz(6)
+  /// Which of the sun's twelve rays this milestone is (1-3 Dawn, 4-6 Rise, 7-9 Noon, 10-12 Radiate).
+  ray              Int?      @db.SmallInt
+  /// @kyselyType('media' | 'pr' | 'ai' | 'software' | 'design' | 'strategy' | 'content' | null)
+  service          String?
+  /// The deliverable whose approval lights this ray.
+  deliverable_id   String?
   created_at       DateTime  @default(now()) @db.Timestamptz(6)
   updated_at       DateTime  @default(now()) @db.Timestamptz(6)
 }

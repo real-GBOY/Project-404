@@ -9,6 +9,7 @@ import { workspaceId } from "../shared/ids.js";
 import { camel, camelAll, currentOrg, recordActivity } from "../shared/support.js";
 import type { AddVersionBody, CreateDeliverableBody } from "../validation/schemas.js";
 import { DirectoryService } from "../projects/directory.service.js";
+import { SunService } from "../projects/sun.service.js";
 
 /**
  * Deliverables and their versions. A deliverable is a draft (invisible to the client) until AURIC publishes
@@ -19,6 +20,7 @@ import { DirectoryService } from "../projects/directory.service.js";
 export class DeliverablesService {
   constructor(
     private readonly directory: DirectoryService,
+    private readonly sun: SunService,
     @Inject(AUDIT_LOGGER) private readonly audit: IAuditLogger,
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
@@ -145,6 +147,15 @@ export class DeliverablesService {
         kind: decision === "approved" ? "deliverable_approved" : "deliverable_changes",
         text: decision === "approved" ? `"${after.title}" (v${after.current_version}) was approved.` : `Changes were requested on "${after.title}" (v${after.current_version}).`,
       });
+      if (decision === "approved") {
+        const rays = await workspaceDb()
+          .selectFrom("workspace_milestones")
+          .select(["ray", "title"])
+          .where("deliverable_id", "=", id)
+          .where("ray", "is not", null)
+          .execute();
+        await this.sun.announce(after.project_id, actorId, rays.map((r) => ({ ray: Number(r.ray), title: r.title })));
+      }
       await this.audit.record({ actorId, action: `workspace.deliverable.${decision}`, resourceType: "workspace_deliverable", resourceId: id, before, after, metadata: { version: before.current_version, requestId } });
       return after;
     });

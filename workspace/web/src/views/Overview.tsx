@@ -5,6 +5,8 @@ import { day, daysTo, relDays, when } from '../lib/format';
 import { projectById, useStore } from '../lib/store';
 import { Avatar, AvatarStack, EASE, Icon, Progress, Ring, Tag } from '../components/ui';
 import { Phases } from './parts';
+import { MissionLog, SunMark } from '../components/Sun';
+import { useSuns } from './SunView';
 
 const activeProjects = () => PROJECTS.filter((p) => p.status !== 'complete');
 
@@ -96,7 +98,7 @@ function ActiveProjects() {
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="flex min-w-0 flex-col gap-2">
               <span className="lab">{p.category}</span>
-              <span className="font-display text-[26px] font-bold leading-none tracking-[-0.04em] md:text-[32px]">{p.name}</span>
+              <span className="font-display text-[26px] font-normal leading-none tracking-[-0.005em] md:text-[32px]">{p.name}</span>
               <Tag kind="project" status={p.status} />
             </div>
             <div className="text-right">
@@ -224,6 +226,22 @@ function RecentRequests() {
   );
 }
 
+/** The client's current sun with its Mission Log; the full Sun View is one click away. */
+function SunNow() {
+  const { suns } = useSuns();
+  const sun = suns?.filter((s) => !s.complete).sort((a, b) => (a.missionNo ?? 0) - (b.missionNo ?? 0))[0] ?? suns?.[0];
+  if (!sun) return null;
+  return (
+    <a href="#/sun" className="group mb-6 grid items-center gap-6 border-y border-[var(--line)] py-6 transition-colors hover:border-[var(--line-strong)] md:grid-cols-[auto_minmax(0,1fr)]">
+      <SunMark sun={sun} size={168} />
+      <div>
+        <MissionLog sun={sun} />
+        <span className="lab mt-3 inline-block transition-colors group-hover:!text-gold">Open Sun View →</span>
+      </div>
+    </a>
+  );
+}
+
 export default function Overview() {
   const { s } = useStore();
   const ACTIVE = activeProjects();
@@ -245,6 +263,8 @@ export default function Overview() {
           {PROJECTS.length > 0 ? 'Everything else is moving: here is where each project stands today.' : ''}
         </p>
       </header>
+
+      <SunNow />
 
       <div className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--line)] xl:grid-cols-4">
         <Stat label="Active projects" value={ACTIVE.length} note={`${PROJECTS.length - ACTIVE.length} completed with AURIC`} href="#/projects" />

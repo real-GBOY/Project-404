@@ -1,74 +1,131 @@
 import { useMemo, useState } from 'react';
-import { Progress, PageHead, Empty } from '../../components/ui';
-import { ErrorNote, Loading, StatusPill, shortDate, useLoad } from '../kit';
+import { AuricMark, Empty, PageHead } from '../../components/ui';
+import { ErrorNote, Loading, shortDate, useLoad } from '../kit';
 import { useInternal } from '../context';
 
 type Row = {
   id: string; clientOrganizationId: string; clientName: string; projectId: string; projectName: string;
   status: string; progressPct: number; dueOn: string | null; openRequests: number; awaitingReview: number;
+  missionNo: number | null; raysLit: number; raysTotal: number; coreLit: boolean; sunComplete: boolean;
 };
 
-/** Every project across every client, summarised in AURIC's own organization. */
+const mission = (r: Row) => `MISSION ${String(r.missionNo ?? 0).padStart(3, '0')} — ${r.projectName.toUpperCase()}`;
+
+/**
+ * Mission Control. The AURIC sun sits at the centre; every client orbits it on a hairline ring. A filled dot
+ * is a completed sun, an open ring is a project in progress. Below, every project's Mission Log.
+ */
 export default function Directory() {
   const { enter } = useInternal();
   const { data, error, loading, reload } = useLoad<Row[]>('/workspace/directory');
-  const [client, setClient] = useState('all');
-  const [status, setStatus] = useState('all');
+  const [hover, setHover] = useState<Row | null>(null);
 
-  const rows = useMemo(() => (data ?? []).filter((r) => (client === 'all' || r.clientOrganizationId === client) && (status === 'all' || r.status === status)), [data, client, status]);
-  const clients = useMemo(() => [...new Map((data ?? []).map((r) => [r.clientOrganizationId, r.clientName])).entries()], [data]);
-  const totals = useMemo(
-    () => ({
-      projects: rows.length,
-      open: rows.reduce((n, r) => n + r.openRequests, 0),
-      review: rows.reduce((n, r) => n + r.awaitingReview, 0),
-    }),
-    [rows],
-  );
+  const clients = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; rows: Row[] }>();
+    for (const r of data ?? []) {
+      const c = map.get(r.clientOrganizationId) ?? { id: r.clientOrganizationId, name: r.clientName, rows: [] };
+      c.rows.push(r);
+      map.set(r.clientOrganizationId, c);
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [data]);
+
+  if (loading && !data) return <Loading what="Loading Mission Control" />;
+  if (error && !data) return <ErrorNote message={error} retry={reload} />;
+  const rows = data ?? [];
+  const lit = rows.filter((r) => r.sunComplete).length;
+  const size = 560;
+  const c = size / 2;
+  const ringGap = Math.min(52, (c - 92) / Math.max(1, clients.length));
 
   return (
     <>
-      <PageHead eyebrow="Directory" title="Every client project, one view." />
-      {loading && !data ? <Loading what="Loading projects" /> : error && !data ? <ErrorNote message={error} retry={reload} /> : (
+      <PageHead eyebrow="Mission Control" title={<>Every client, orbiting <em className="text-gold">one sun</em>.</>} />
+      {rows.length === 0 ? <Empty>No missions yet. Create a client, then a project inside it.</Empty> : (
         <>
-          <div className="mb-6 grid grid-cols-3 gap-px overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--line)]">
-            {[['Projects', totals.projects], ['Open requests', totals.open], ['Awaiting client review', totals.review]].map(([l, v]) => (
-              <div key={l} className="bg-ink p-5"><div className="lab">{l}</div><div className="mt-2 font-display text-[34px] font-bold leading-none tracking-[-0.04em]">{v}</div></div>
+          <section className="mb-8 grid items-center gap-8 border-y border-[var(--line)] py-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <div className="relative mx-auto w-full max-w-[560px]">
+              <svg viewBox={`0 0 ${size} ${size}`} className="h-auto w-full" role="img" aria-label="Clients orbiting the AURIC sun">
+                {clients.map((cl, i) => {
+                  const r = 92 + ringGap * (i + 0.6);
+                  return (
+                    <g key={cl.id}>
+                      <circle cx={c} cy={c} r={r} fill="none" stroke="var(--line-strong)" strokeWidth={0.8} />
+                      <text x={c} y={c - r - 6} textAnchor="middle" className="fill-[var(--muted)] font-mono" style={{ fontSize: 10, letterSpacing: '0.12em' }}>
+                        {cl.name.toUpperCase()}
+                      </text>
+                      {cl.rows.map((row, k) => {
+                        const angle = ((k + 0.5) / cl.rows.length) * Math.PI * 2 + i * 0.7 + Math.PI / 5;
+                        const x = c + r * Math.cos(angle);
+                        const y = c + r * Math.sin(angle);
+                        const on = hover?.id === row.id;
+                        return (
+                          <g key={row.id} className="cursor-pointer" onMouseEnter={() => setHover(row)} onFocus={() => setHover(row)} onClick={() => void enter(row.clientOrganizationId, `#/work/projects/${row.projectId}`)} tabIndex={0} role="button" aria-label={`${mission(row)}, ${row.raysLit} of 12 rays lit`}>
+                            <circle cx={x} cy={y} r={16} fill="transparent" />
+                            <circle cx={x} cy={y} r={row.sunComplete ? 6.5 : 6} fill={row.sunComplete ? 'var(--gold)' : 'var(--ink)'} stroke={row.sunComplete ? 'var(--gold)' : on ? 'var(--gold)' : 'var(--cream)'} strokeWidth={1.2} />
+                          </g>
+                        );
+                      })}
+                    </g>
+                  );
+                })}
+              </svg>
+              <div className="pointer-events-none absolute inset-0 grid place-items-center text-gold">
+                <AuricMark size={110} />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-5 font-mono text-[12px] uppercase tracking-[0.08em]">
+              <div className="grid grid-cols-3 border-y border-[var(--line)]">
+                {[['Clients', clients.length], ['Missions', rows.length], ['Suns lit', lit]].map(([l, v]) => (
+                  <div key={l} className="border-l border-[var(--line)] py-4 pl-4 first:border-l-0 first:pl-0">
+                    <div className="text-muted">{l}</div>
+                    <div className="mt-2 font-display text-[40px] normal-case leading-none tracking-normal text-cream">{v}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="min-h-[120px]">
+                {hover ? (
+                  <>
+                    <div className="mb-2 text-cream">[ {mission(hover)} ]</div>
+                    <div className="text-muted">{hover.clientName} · {hover.status.replace(/-/g, ' ')} · {hover.raysLit}/12 rays · due {shortDate(hover.dueOn)}</div>
+                    <Rays lit={hover.raysLit} total={hover.raysTotal} />
+                  </>
+                ) : (
+                  <p className="normal-case tracking-normal text-[13.5px] text-copy">Point at a dot. A filled dot is a completed sun; an open ring is a mission in progress. Click to open it.</p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <h2 className="h2 mb-4">Mission Logs</h2>
+          <div className="grid border-l border-t border-[var(--line)] md:grid-cols-2 xl:grid-cols-3">
+            {[...rows].sort((a, b) => (a.missionNo ?? 0) - (b.missionNo ?? 0)).map((r) => (
+              <button key={r.id} onClick={() => void enter(r.clientOrganizationId, `#/work/projects/${r.projectId}`)} className="border-b border-r border-[var(--line)] bg-ink p-5 text-left font-mono text-[11.5px] uppercase tracking-[0.08em] transition-colors hover:bg-bg">
+                <div className="mb-3 text-[12px] text-cream">[ {mission(r)} ]</div>
+                <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-y-[6px]">
+                  <dt className="text-muted">Client</dt><dd>{r.clientName}</dd>
+                  <dt className="text-muted">Status</dt><dd className={r.sunComplete ? 'text-gold' : ''}>{r.sunComplete ? 'Sun complete' : r.status.replace(/-/g, ' ')}</dd>
+                  <dt className="text-muted">Rays lit</dt><dd><span className="text-gold">{String(r.raysLit).padStart(2, '0')}</span> / 12{r.raysTotal < 12 ? ` (${r.raysTotal} planned)` : ''}</dd>
+                  <dt className="text-muted">Open</dt><dd>{r.openRequests} {r.openRequests === 1 ? 'request' : 'requests'} · {r.awaitingReview} in review</dd>
+                </dl>
+                <Rays lit={r.raysLit} total={r.raysTotal} />
+              </button>
             ))}
           </div>
-          <div className="mb-5 flex flex-wrap gap-3">
-            <select className="field !min-h-[40px] w-auto" aria-label="Client" value={client} onChange={(e) => setClient(e.target.value)}>
-              <option value="all">All clients</option>
-              {clients.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-            <select className="field !min-h-[40px] w-auto" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="all">Any status</option>
-              {['on-track', 'in-review', 'waiting', 'complete'].map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-          {rows.length === 0 ? <Empty>No projects yet. Create a client, then a project inside it.</Empty> : (
-            <div className="panel overflow-hidden">
-              <table className="w-full text-left text-[14px]">
-                <thead><tr className="lab border-b border-[var(--line)] !text-[10px]">
-                  <th className="px-5 py-3">Project</th><th className="px-3 py-3">Status</th><th className="hidden px-3 py-3 md:table-cell">Progress</th><th className="hidden px-3 py-3 md:table-cell">Due</th><th className="px-3 py-3">Open</th><th className="px-5 py-3">Review</th>
-                </tr></thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} className="cursor-pointer border-b border-[var(--line)] transition-colors hover:bg-surface" onClick={() => void enter(r.clientOrganizationId, `#/work/projects/${r.projectId}`)}>
-                      <td className="px-5 py-4"><div className="font-medium">{r.projectName}</div><div className="text-[12.5px] text-muted">{r.clientName}</div></td>
-                      <td className="px-3 py-4"><StatusPill value={r.status} /></td>
-                      <td className="hidden w-[180px] px-3 py-4 md:table-cell"><Progress value={r.progressPct} /><span className="text-[12px] text-muted">{r.progressPct}%</span></td>
-                      <td className="hidden px-3 py-4 md:table-cell">{shortDate(r.dueOn)}</td>
-                      <td className="px-3 py-4">{r.openRequests}</td>
-                      <td className="px-5 py-4">{r.awaitingReview}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </>
       )}
     </>
+  );
+}
+
+/** Twelve squares: lit, planned, unplanned. */
+function Rays({ lit, total }: { lit: number; total: number }) {
+  return (
+    <div className="mt-4 grid grid-cols-12 gap-[3px]" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => (
+        <span key={i} className={`h-[6px] ${i < lit ? 'bg-gold' : i < Math.max(total, lit) ? 'border border-[rgba(244,241,232,.35)]' : 'border border-[var(--line)]'}`} />
+      ))}
+    </div>
   );
 }

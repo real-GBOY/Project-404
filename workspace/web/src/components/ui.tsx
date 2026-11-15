@@ -39,6 +39,7 @@ export function Logo({ word = true }: { word?: boolean }) {
 
 const PATHS: Record<string, ReactNode> = {
   overview: <path d="M3 3h6v8H3zM11 3h6v5h-6zM11 10h6v7h-6zM3 13h6v4H3z" />,
+  sun: <path d="M10 7.2a2.8 2.8 0 100 5.6 2.8 2.8 0 000-5.6zM10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3M4 4l2.1 2.1M13.9 13.9L16 16M16 4l-2.1 2.1M6.1 13.9L4 16" />,
   projects: <path d="M2.5 5.5h15v11h-15zM2.5 5.5l2-2.5h4l1.5 2.5" />,
   requests: <path d="M4 3h12v14l-3-2-3 2-3-2-3 2zM7 7h6M7 10h4" />,
   deliverables: <path d="M3 7l7-4 7 4v7l-7 4-7-4zM3 7l7 4 7-4M10 11v7" />,
@@ -75,7 +76,7 @@ export function Avatar({ id, size = 28, ring = false }: { id: string; size?: num
   return (
     <span
       title={p ? `${p.name}, ${p.role}` : id}
-      className={`grid shrink-0 place-items-center rounded-full font-display font-bold ${client ? 'bg-cream text-[#141414]' : 'bg-gold text-[#141414]'} ${ring ? 'border-2 border-bg' : ''}`}
+      className={`grid shrink-0 place-items-center rounded-full font-display font-normal ${client ? 'bg-cream text-[#141414]' : 'bg-gold text-[#141414]'} ${ring ? 'border-2 border-bg' : ''}`}
       style={{ width: size, height: size, fontSize: Math.max(9, size * 0.34) }}
     >
       {p?.initials ?? '?'}

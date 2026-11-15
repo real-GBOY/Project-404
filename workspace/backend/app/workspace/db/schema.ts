@@ -118,6 +118,18 @@ export type workspace_milestones = {
   title: string;
   due_on: Timestamp;
   completed_at: Timestamp | null;
+  /**
+   * Which of the sun's twelve rays this milestone is (1-3 Dawn, 4-6 Rise, 7-9 Noon, 10-12 Radiate).
+   */
+  ray: number | null;
+  /**
+   * @kyselyType('media' | 'pr' | 'ai' | 'software' | 'design' | 'strategy' | 'content' | null)
+   */
+  service: "media" | "pr" | "ai" | "software" | "design" | "strategy" | "content" | null | null;
+  /**
+   * The deliverable whose approval lights this ray.
+   */
+  deliverable_id: string | null;
   created_at: Generated<Timestamp>;
   updated_at: Generated<Timestamp>;
 };
@@ -152,6 +164,11 @@ export type workspace_project_directory = {
   due_on: Timestamp | null;
   open_requests: Generated<number>;
   awaiting_review: Generated<number>;
+  mission_no: number | null;
+  rays_lit: Generated<number>;
+  rays_total: Generated<number>;
+  core_lit: Generated<boolean>;
+  sun_complete: Generated<boolean>;
   updated_at: Generated<Timestamp>;
 };
 export type workspace_project_members = {
@@ -200,6 +217,18 @@ export type workspace_projects = {
    * The AURIC project owner (a staff user).
    */
   owner_user_id: string;
+  /**
+   * AURIC-wide mission number (MISSION 004), assigned by a trigger on insert.
+   */
+  mission_no: number | null;
+  /**
+   * The day the contract was signed: the sun's core lights from this date.
+   */
+  contract_signed_on: Timestamp | null;
+  /**
+   * Core services bought (JSON array of 'media' | 'pr' | 'ai' | 'software' | 'design' | 'strategy' | 'content'); their rays are drawn longer.
+   */
+  core_services: Generated<unknown>;
   created_by: string;
   created_at: Generated<Timestamp>;
   updated_at: Generated<Timestamp>;
