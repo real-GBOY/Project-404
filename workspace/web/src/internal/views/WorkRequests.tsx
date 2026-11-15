@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { Empty, PageHead, Sheet, SheetHead } from '../../components/ui';
+import { Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
+import { CountUp, RiseItem, Stagger } from '../../components/motion/Motion';
+
+const TYPE_ICON: Record<string, string> = { revision: 'deliverables', new_task: 'plus', extra_service: 'sun', support: 'support' };
 import { ErrorNote, Field, Loading, label, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
 
@@ -30,23 +33,48 @@ export default function WorkRequests({ id }: { id?: string }) {
 
   return (
     <>
-      <PageHead eyebrow="Requests" title="What clients have asked for." />
+      <PageHead eyebrow="From the client" title="Requests" />
       <div className="mb-5 flex gap-2" role="tablist">
         {(['open', 'closed'] as const).map((f) => <button key={f} role="tab" aria-selected={filter === f} className="chip capitalize" onClick={() => setFilter(f)}>{f}</button>)}
       </div>
       {list.loading && !list.data ? <Loading what="Loading requests" /> : list.error && !list.data ? <ErrorNote message={list.error} retry={list.reload} /> : rows.length === 0 ? <Empty>Nothing {filter} right now.</Empty> : (
-        <ul className="panel">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <a href={`#/work/requests/${r.id}`} className="grid gap-2 border-b border-[var(--line)] px-5 py-4 transition-colors last:border-0 hover:bg-surface md:grid-cols-[minmax(0,1fr)_150px_170px_90px] md:items-center">
-                <span className="min-w-0"><span className="block font-medium">{r.title}</span><span className="block text-[12.5px] text-muted">{label(r.type)} · {pname.get(r.projectId) ?? 'Project'}{r.priority === 'high' || r.priority === 'urgent' ? ` · ${r.priority}` : ''}</span></span>
-                <StatusPill value={r.status} />
-                <span className="text-[13px] text-muted">{r.approvalState === 'pending' ? <span className="text-gold">Scope decision needed</span> : label(r.approvalState)}</span>
-                <span className="text-[12.5px] text-muted">{shortDate(r.createdAt)}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div className={`grid gap-3 ${filter === 'open' ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'}`}>
+          {(filter === 'open' ? OPEN : ['done', 'declined', 'cancelled']).map((stage) => {
+            const items = rows.filter((r) => r.status === stage);
+            return (
+              <section key={stage} className="rounded-[8px] border border-[var(--line)] bg-bg p-3">
+                <header className="mb-3 flex items-center justify-between px-1">
+                  <span className="lab">{label(stage)}</span>
+                  <CountUp value={items.length} className="font-display text-[18px] font-bold tracking-[-0.04em]" />
+                </header>
+                <Stagger as="ol" className="flex flex-col gap-2" step={0.05}>
+                  {items.map((r) => {
+                    const needs = r.approvalState === 'pending';
+                    return (
+                      <RiseItem as="li" key={r.id}>
+                        <a href={`#/work/requests/${r.id}`} className={`group flex flex-col gap-3 rounded-[8px] border p-4 transition-colors ${needs ? 'border-gold bg-[rgba(220,167,51,.06)]' : 'border-[var(--line)] bg-ink hover:border-[var(--line-strong)]'}`}>
+                          <span className="flex items-center justify-between gap-2">
+                            <span className={`grid h-8 w-8 place-items-center rounded-full ${needs ? 'bg-gold text-[#141414]' : 'border border-[var(--line-strong)] text-muted'}`}>
+                              <Icon name={TYPE_ICON[r.type] ?? 'requests'} size={14} />
+                            </span>
+                            {needs && <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-gold">Approve scope</span>}
+                            {(r.priority === 'high' || r.priority === 'urgent') && !needs && <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-gold">{r.priority}</span>}
+                          </span>
+                          <span className="text-[14.5px] font-medium leading-[1.35] transition-colors group-hover:text-gold">{r.title}</span>
+                          <span className="flex items-center justify-between gap-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+                            <span className="truncate">{pname.get(r.projectId) ?? 'Project'}</span>
+                            <span>{shortDate(r.createdAt)}</span>
+                          </span>
+                        </a>
+                      </RiseItem>
+                    );
+                  })}
+                  {items.length === 0 && <li className="rounded-[8px] border border-dashed border-[var(--line)] py-6 text-center font-mono text-[11px] uppercase tracking-[0.1em] text-muted">Empty</li>}
+                </Stagger>
+              </section>
+            );
+          })}
+        </div>
       )}
       <Sheet open={!!id} onClose={() => { window.location.hash = '/work/requests'; }} label="Request">
         {id && open ? <Detail r={open} project={pname.get(open.projectId) ?? 'Project'} reload={list.reload} /> : id ? <Loading /> : null}

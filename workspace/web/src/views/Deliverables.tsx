@@ -15,7 +15,7 @@ function Preview({ d, v, large = false }: { d: Deliverable; v: number; large?: b
         <span className="grid h-12 w-12 place-items-center rounded-full border border-gold text-gold">
           <Icon name={KIND_ICON[d.kind]} size={large ? 22 : 18} />
         </span>
-        <span className={`font-display font-normal tracking-[-0.005em] ${large ? 'text-[22px]' : 'text-[15px]'}`}>{d.title}</span>
+        <span className={`font-display font-bold tracking-[-0.035em] ${large ? 'text-[22px]' : 'text-[15px]'}`}>{d.title}</span>
         <span className="lab !text-[10px]">
           {d.kind} · v{v}
         </span>
@@ -150,7 +150,7 @@ export default function Deliverables({ id }: { id?: string }) {
 
   return (
     <>
-      <PageHead eyebrow="Deliverables" title="Review, approve, and keep every version." />
+      <PageHead eyebrow="Review & approve" title="Deliverables" />
       <div className="mb-6 flex gap-2" role="tablist" aria-label="Filter deliverables">
         {(
           [
@@ -183,7 +183,7 @@ export default function Deliverables({ id }: { id?: string }) {
                       </span>
                       <span className="font-mono text-[11px] text-muted">v{d.versions[0].v}</span>
                     </span>
-                    <span className="font-display text-[18px] font-normal leading-[1.1] tracking-[-0.005em] transition-colors group-hover:text-gold">{d.title}</span>
+                    <span className="font-display text-[18px] font-bold leading-[1.1] tracking-[-0.035em] transition-colors group-hover:text-gold">{d.title}</span>
                     <span className="flex items-center justify-between gap-3">
                       <Tag kind="deliverable" status={d.status} />
                       <span className="text-[12.5px] text-muted">{day(d.versions[0].date)}</span>

@@ -40,7 +40,7 @@ export default function Directory() {
 
   return (
     <>
-      <PageHead eyebrow="Mission Control" title={<>Every client, orbiting <em className="text-gold">one sun</em>.</>} />
+      <PageHead eyebrow="AURIC · all clients" title="Mission control" />
       {rows.length === 0 ? <Empty>No missions yet. Create a client, then a project inside it.</Empty> : (
         <>
           <section className="mb-8 grid items-center gap-8 border-y border-[var(--line)] py-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">

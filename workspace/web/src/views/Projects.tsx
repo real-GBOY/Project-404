@@ -1,10 +1,11 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { CLIENT, PEOPLE, PROJECTS, type Project } from '../lib/data';
 import { day, relDays } from '../lib/format';
 import { go, projectById, useStore, useThreads } from '../lib/store';
-import { Avatar, AvatarStack, EASE, Empty, Icon, PageHead, Progress, Ring, Tag, View } from '../components/ui';
+import { Avatar, AvatarStack, EASE, Empty, Icon, PageHead, Ring, Tag, View } from '../components/ui';
 import { Phases, Timeline } from './parts';
+import { ProgressRing, RiseItem, Stagger } from '../components/motion/Motion';
 import { ThreadView } from './Messages';
 
 /* ── List ──────────────────────────────────────────────────────────────── */
@@ -14,7 +15,7 @@ export function ProjectList() {
   const list = PROJECTS.filter((p) => filter === 'all' || (filter === 'complete' ? p.status === 'complete' : p.status !== 'complete'));
   return (
     <>
-      <PageHead eyebrow="Projects" title="Everything we're building with you." />
+      <PageHead eyebrow={`${PROJECTS.length} with AURIC`} title="Projects" />
       <div className="mb-6 flex gap-2" role="tablist" aria-label="Filter projects">
         {(
           [
@@ -29,51 +30,34 @@ export function ProjectList() {
         ))}
       </div>
 
-      {/* Header row, desktop only */}
-      <div className="lab hidden grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_24px] gap-6 border-b border-[var(--line)] px-5 pb-3 !text-[10px] lg:grid">
-        <span>Project</span>
-        <span>Current milestone</span>
-        <span>Progress</span>
-        <span>Team</span>
-        <span>Delivery</span>
-        <span />
-      </div>
-
       {list.length === 0 && (
-        <Empty>{PROJECTS.length === 0 ? 'Your AURIC team has not set up a project for you yet. It will appear here as soon as they do.' : 'No projects in this view.'}</Empty>
+        <Empty>{PROJECTS.length === 0 ? 'Your first project will appear here.' : 'Nothing here.'}</Empty>
       )}
 
-      <motion.ul layout className="flex flex-col gap-3 lg:gap-0">
-        <AnimatePresence initial={false}>
-          {list.map((p) => (
-            <motion.li key={p.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-              <a href={`#/projects/${p.id}`} className="group panel grid gap-5 p-5 transition-colors hover:border-[var(--line-strong)] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_24px] lg:items-center lg:gap-6 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:bg-transparent lg:hover:bg-bg">
-                <span className="flex min-w-0 flex-col gap-2">
-                  <span className="lab !text-[10px]">{p.category}</span>
-                  <span className="font-display text-[20px] font-normal leading-none tracking-[-0.005em] transition-colors group-hover:text-gold">{p.name}</span>
+      {/* Cards: a ring for progress, the phases as a bar, the team as faces. */}
+      <Stagger key={filter} className="grid gap-3 lg:grid-cols-2" step={0.06}>
+        {list.map((p) => (
+          <RiseItem key={p.id}>
+            <a href={`#/projects/${p.id}`} data-cursor="view" className="group flex h-full flex-col gap-5 rounded-[8px] border border-[var(--line)] bg-bg p-5 transition-colors hover:border-[var(--line-strong)] md:p-6">
+              <div className="flex items-center gap-5">
+                <ProgressRing value={p.progress} size={92} />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <span className="lab">{p.category}</span>
+                  <span className="truncate font-display text-[24px] font-bold leading-none tracking-[-0.035em] transition-colors group-hover:text-gold">{p.name}</span>
                   <Tag kind="project" status={p.status} />
+                </div>
+              </div>
+              {p.phases.length > 0 && <Phases phases={p.phases} />}
+              <div className="mt-auto flex items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
+                <AvatarStack ids={p.team.map((t) => t.id).slice(0, 5)} />
+                <span className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.08em] text-muted">
+                  <Icon name="calendar" size={14} /> {p.status === 'complete' ? 'Delivered' : day(p.due)}
                 </span>
-                <span className="text-[14px] text-copy">
-                  <span className="lab mb-1 block !text-[10px] lg:hidden">Now</span>
-                  {p.milestone}
-                </span>
-                <span className="flex items-center gap-3">
-                  <Progress value={p.progress} className="flex-1" />
-                  <span className="w-[42px] text-right font-mono text-[13px] text-cream">{p.progress}%</span>
-                </span>
-                <span className="flex items-center justify-between gap-4 lg:contents">
-                  <AvatarStack ids={p.team.map((t) => t.id)} />
-                  <span className="text-[14px]">
-                    {day(p.due)}
-                    <span className="block text-[12.5px] text-muted">{p.status === 'complete' ? 'Delivered' : relDays(p.due)}</span>
-                  </span>
-                </span>
-                <Icon name="arrow" size={16} className="hidden text-muted transition-colors group-hover:text-gold lg:block" />
-              </a>
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </motion.ul>
+              </div>
+            </a>
+          </RiseItem>
+        ))}
+      </Stagger>
     </>
   );
 }
@@ -97,7 +81,7 @@ function OverviewTab({ p }: { p: Project }) {
       <div className="flex flex-col gap-8">
         <section className="flex flex-col gap-3">
           <h3 className="lab">About this project</h3>
-          <p className="font-display text-[19px] font-medium leading-[1.4] tracking-[-0.005em] text-cream md:text-[22px]">{p.summary}</p>
+          <p className="font-display text-[19px] font-medium leading-[1.4] tracking-[-0.035em] text-cream md:text-[22px]">{p.summary}</p>
         </section>
         <section className="flex flex-col gap-1">
           <h3 className="lab mb-2">Objectives</h3>
@@ -203,7 +187,7 @@ function TeamTab({ p }: { p: Project }) {
             <div className="flex items-center gap-4">
               <Avatar id={m.id} size={48} />
               <div className="min-w-0">
-                <div className="font-display text-[17px] font-normal tracking-[-0.005em]">{person.name}</div>
+                <div className="font-display text-[17px] font-bold tracking-[-0.035em]">{person.name}</div>
                 <div className="text-[13px] text-muted">{person.role}</div>
               </div>
               {i === 0 && <span className="tag ml-auto !text-[9.5px] text-gold">Main contact</span>}

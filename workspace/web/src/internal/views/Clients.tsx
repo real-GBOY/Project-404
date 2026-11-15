@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Empty, PageHead } from '../../components/ui';
+import { RiseItem, Stagger } from '../../components/motion/Motion';
 import { useAuth } from '../../lib/auth';
 import { del, ErrorNote, Field, Loading, patch, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
@@ -19,7 +20,7 @@ export function Clients() {
     const mine = (session?.organizations ?? []).filter((o) => o.organizationId !== ctx.organizationId);
     return (
       <>
-        <PageHead eyebrow="Clients" title="The clients you work with." />
+        <PageHead eyebrow="Your access" title="Clients" />
         {mine.length === 0 ? <Empty>You have not been added to any client yet.</Empty> : (
           <ul className="panel">
             {mine.map((o) => (
@@ -36,7 +37,7 @@ export function Clients() {
 
   return (
     <>
-      <PageHead eyebrow="Clients" title="Every client, its own workspace." />
+      <PageHead eyebrow={`${data?.length ?? 0} clients`} title="Clients" />
       {can('create:client') && (
         <form
           className="panel mb-8 flex flex-wrap items-end gap-3 p-5"
@@ -50,16 +51,22 @@ export function Clients() {
         </form>
       )}
       {loading && !data ? <Loading what="Loading clients" /> : error && !data ? <ErrorNote message={error} retry={reload} /> : !data?.length ? <Empty>No clients yet.</Empty> : (
-        <ul className="panel">
+        <Stagger className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" step={0.05}>
           {data.map((c) => (
-            <li key={c.id}>
-              <a href={`#/clients/${c.id}`} className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-5 py-4 transition-colors last:border-0 hover:bg-surface">
-                <span><span className="font-medium">{c.name}</span><span className="block text-[12.5px] text-muted">Since {shortDate(c.createdAt)}</span></span>
+            <RiseItem key={c.id}>
+              <a href={`#/clients/${c.id}`} data-cursor="view" className="group flex h-full items-center gap-4 rounded-[8px] border border-[var(--line)] bg-bg p-5 transition-colors hover:border-[var(--line-strong)]">
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-gold font-display text-[20px] font-bold tracking-[-0.04em] text-[#141414]">
+                  {c.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-[19px] font-bold tracking-[-0.035em] transition-colors group-hover:text-gold">{c.name}</span>
+                  <span className="block font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">Since {shortDate(c.createdAt)}</span>
+                </span>
                 <StatusPill value={c.status} />
               </a>
-            </li>
+            </RiseItem>
           ))}
-        </ul>
+        </Stagger>
       )}
     </>
   );

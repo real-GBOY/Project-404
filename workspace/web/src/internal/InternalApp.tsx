@@ -12,6 +12,7 @@ import WorkRequests from './views/WorkRequests';
 import WorkDeliverables from './views/WorkDeliverables';
 import WorkUpdates from './views/WorkUpdates';
 import { InternalContext, type Internal } from './context';
+import { playCurtain } from '../components/motion/Motion';
 
 /*
  * The internal AURIC experience. Same app, same design system, different job: AURIC staff manage clients,
@@ -79,6 +80,7 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
 
   const enter = useCallback(async (organizationId: string, hash = '#/') => {
     setSwitching(true);
+    playCurtain();
     try {
       await switchOrganization(organizationId);
       window.location.hash = hash.replace(/^#/, '');
@@ -110,7 +112,7 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
             </a>
             <div className="hidden px-6 pb-2 pt-7 lg:block">
               <span className="lab !text-gold">{ctx.kind === 'internal' ? 'AURIC team' : 'Working in client'}</span>
-              <div className="mt-2 font-display text-[15px] font-normal tracking-[-0.005em]">{ctx.organizationName}</div>
+              <div className="mt-2 font-display text-[15px] font-bold tracking-[-0.035em]">{ctx.organizationName}</div>
             </div>
             <nav className="flex flex-col gap-1 px-3 pt-4 lg:pt-3" aria-label="Internal">
               {nav.map((n) => (

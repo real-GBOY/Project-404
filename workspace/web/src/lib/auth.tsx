@@ -33,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return 'This account is not part of any workspace yet. Ask your AURIC contact for access.';
       }
       setChoices(null);
+      window.dispatchEvent(new Event('auric:curtain'));
       writeSession(next);
       return null;
     } catch (e) {

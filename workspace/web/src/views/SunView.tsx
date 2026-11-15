@@ -34,7 +34,7 @@ export default function SunView() {
 
   return (
     <>
-      <PageHead eyebrow="Sun View" title={<>Every project is a <em className="text-gold">sun</em>.</>} />
+      <PageHead eyebrow="Your projects as suns" title="Sun View" />
       {!current ? (
         <Empty>Your first sun lights the day your project begins.</Empty>
       ) : (
@@ -69,10 +69,7 @@ export default function SunView() {
             <div className="flex flex-col gap-5">
               {current.complete && <p className="font-display text-[30px] leading-none text-gold">A new sun is lit.</p>}
               <MissionLog sun={current} />
-              <p className="copy max-w-[52ch] !text-[14px]">
-                Each ray lights when its delivery has actually shipped. When all twelve are lit, your sun is complete and becomes a final asset:
-                a gold-foil print, an animated mark, or the cover of your case study.
-              </p>
+
             </div>
           </section>
 

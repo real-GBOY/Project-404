@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PageHead } from '../../components/ui';
+import { RiseItem, Stagger } from '../../components/motion/Motion';
 import { ErrorNote, Field, Loading, post, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
 
@@ -16,19 +17,24 @@ export default function Team() {
 
   return (
     <>
-      <PageHead eyebrow="AURIC team" title="The people who do the work." />
+      <PageHead eyebrow="AURIC" title="Team" />
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="panel p-5 md:p-6">
           <h2 className="h3 mb-4">Staff</h2>
           {loading && !data ? <Loading /> : error && !data ? <ErrorNote message={error} retry={reload} /> : (
-            <ul>
+            <Stagger className="grid gap-3 sm:grid-cols-2" step={0.05}>
               {(data ?? []).map((p) => (
-                <li key={p.userId} className="flex items-center justify-between gap-3 border-b border-[var(--line)] py-3 text-[14.5px] last:border-0">
-                  <span className="min-w-0"><span className="block truncate font-medium">{p.displayName}</span><span className="block truncate text-[12.5px] text-muted">{p.email}</span></span>
-                  <span className="tag shrink-0">{p.roles.map((r) => r.replace(/_/g, ' ')).join(', ') || 'no role'}</span>
-                </li>
+                <RiseItem key={p.userId} className="flex items-center gap-3 rounded-[8px] border border-[var(--line)] bg-ink p-4">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold font-display text-[15px] font-bold text-[#141414]">
+                    {p.displayName.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14.5px] font-medium">{p.displayName}</span>
+                    <span className="block truncate font-mono text-[10.5px] uppercase tracking-[0.08em] text-gold">{p.roles.map((r) => r.replace(/_/g, ' ')).join(', ') || 'no role'}</span>
+                  </span>
+                </RiseItem>
               ))}
-            </ul>
+            </Stagger>
           )}
         </section>
         {can('manage_members:organization') && (

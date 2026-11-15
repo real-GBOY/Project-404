@@ -1,293 +1,251 @@
-import { AnimatePresence, motion } from 'framer-motion';
-import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { ACTIVITY, CLIENT, PEOPLE, PROJECTS, can } from '../lib/data';
-import { day, daysTo, relDays, when } from '../lib/format';
+import { day, daysTo, when } from '../lib/format';
 import { projectById, useStore } from '../lib/store';
-import { Avatar, AvatarStack, EASE, Icon, Progress, Ring, Tag } from '../components/ui';
+import { Avatar, AvatarStack, EASE, Icon } from '../components/ui';
+import { CountUp, DrawBar, ProgressRing, RiseItem, Scramble, Stagger, TitleReveal } from '../components/motion/Motion';
+import { SunMark } from '../components/Sun';
 import { Phases } from './parts';
-import { MissionLog, SunMark } from '../components/Sun';
 import { useSuns } from './SunView';
+
+/*
+ * The client's home, built to be read at a glance: numbers, rings, bars, the sun and icons first; words only
+ * where a picture can't say it. Motion is the website's (titles slide up, numbers scramble, pieces rise).
+ */
 
 const activeProjects = () => PROJECTS.filter((p) => p.status !== 'complete');
 
-function Stat({ label, value, note, href, children }: { label: string; value: string | number; note: string; href?: string; children?: React.ReactNode }) {
-  const body = (
-    <>
-      <span className="lab">{label}</span>
-      <span className="flex items-end justify-between gap-3">
-        <span className="num text-[44px] md:text-[52px]">{value}</span>
+/** A big number tile, website style. */
+function Tile({ label, href, icon, children, hot = false }: { label: string; href: string; icon: string; children: React.ReactNode; hot?: boolean }) {
+  return (
+    <RiseItem>
+      <a href={href} className={`group flex h-full flex-col justify-between gap-6 rounded-[8px] border p-5 transition-colors md:p-6 ${hot ? 'border-gold bg-[rgba(220,167,51,.06)]' : 'border-[var(--line)] bg-bg hover:border-[var(--line-strong)]'}`}>
+        <span className="flex items-center justify-between">
+          <span className="lab">{label}</span>
+          <span className={`grid h-9 w-9 place-items-center rounded-full border transition-colors ${hot ? 'border-gold text-gold' : 'border-[var(--line-strong)] text-muted group-hover:border-gold group-hover:text-gold'}`}>
+            <Icon name={icon} size={16} />
+          </span>
+        </span>
         {children}
-      </span>
-      <span className="text-[13px] text-muted">{note}</span>
-    </>
-  );
-  const cls = 'flex flex-col gap-4 bg-ink p-5 md:p-6';
-  return href ? (
-    <a href={href} className={`${cls} group transition-colors hover:bg-bg`}>
-      {body}
-    </a>
-  ) : (
-    <div className={cls}>{body}</div>
+      </a>
+    </RiseItem>
   );
 }
+
+/** The current sun, large, with three numbers beside it. */
+function SunHero() {
+  const { suns } = useSuns();
+  const sun = suns?.filter((s) => !s.complete).sort((a, b) => (a.missionNo ?? 0) - (b.missionNo ?? 0))[0] ?? suns?.[0];
+  if (!sun) return null;
+  return (
+    <RiseItem>
+      <a href="#/sun" className="group grid h-full items-center gap-6 rounded-[8px] border border-[var(--line)] bg-bg p-5 transition-colors hover:border-gold sm:grid-cols-[auto_minmax(0,1fr)] md:p-6">
+        <div className="sun-stage mx-auto" style={{ ['--sun-light' as string]: String(0.05 + 0.18 * (sun.raysLit / 12)) }}>
+          <SunMark sun={sun} size={190} />
+        </div>
+        <div className="flex flex-col gap-5">
+          <span className="lab">Mission {String(sun.missionNo ?? 0).padStart(3, '0')}</span>
+          <span className="font-display text-[26px] font-bold leading-[1] tracking-[-0.035em] md:text-[30px]">{sun.name}</span>
+          <div className="flex items-end gap-2">
+            <CountUp value={sun.raysLit} pad={2} className="num text-[56px] text-gold" />
+            <span className="mb-2 font-mono text-[13px] text-muted">/ 12 rays</span>
+          </div>
+          {sun.nextStep && (
+            <span className="flex items-center gap-2 text-[13.5px] text-copy">
+              <span className="h-[8px] w-[8px] rounded-full border border-gold" /> Next: {sun.nextStep.title}
+            </span>
+          )}
+          <span className="lab inline-flex items-center gap-2 transition-colors group-hover:!text-gold">Sun View <Icon name="arrow" size={14} /></span>
+        </div>
+      </a>
+    </RiseItem>
+  );
+}
+
+const KIND_ICON: Record<string, string> = { Review: 'deliverables', Decision: 'requests', Task: 'check' };
 
 function NeedsYou() {
   const { s } = useStore();
   const items = [
     ...s.deliverables
       .filter((d) => d.status === 'awaiting' && can('approve:deliverable'))
-      .map((d) => ({ key: d.id, kind: 'Review', title: `${d.title}, v${d.versions[0].v}`, sub: projectById(d.projectId)?.name ?? '', href: `#/deliverables/${d.id}`, due: d.versions[0].date })),
+      .map((d) => ({ key: d.id, kind: 'Review', title: d.title, sub: projectById(d.projectId)?.name ?? '', href: `#/deliverables/${d.id}` })),
     ...s.requests
       .filter((r) => r.status === 'awaiting-you')
-      .map((r) => ({ key: r.id, kind: 'Decision', title: r.title, sub: `${r.ref} · waiting on you`, href: `#/requests/${r.id}`, due: r.created })),
+      .map((r) => ({ key: r.id, kind: 'Decision', title: r.title, sub: r.ref, href: `#/requests/${r.id}` })),
     ...PROJECTS.flatMap((p) =>
       p.tasks
-        .filter((t) => t.owner === CLIENT.user.id && !t.done && !/approval/i.test(t.title))
-        .map((t) => ({ key: t.title, kind: 'Task', title: t.title, sub: p.name, href: `#/projects/${p.id}/plan`, due: t.due })),
+        .filter((t) => t.owner === CLIENT.user.id && !t.done)
+        .map((t) => ({ key: t.title + p.id, kind: 'Task', title: t.title, sub: p.name, href: `#/projects/${p.id}/plan` })),
     ),
   ];
+  if (items.length === 0) {
+    return (
+      <RiseItem className="flex items-center gap-4 rounded-[8px] border border-[var(--line)] bg-bg p-5">
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-gold text-[#141414]">
+          <Icon name="check" size={18} />
+        </span>
+        <span className="font-display text-[20px] font-bold tracking-[-0.03em]">All clear<span className="text-gold">.</span></span>
+      </RiseItem>
+    );
+  }
   return (
-    <section className="panel">
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4 md:px-6">
+    <RiseItem>
+      <div className="mb-3 flex items-baseline gap-3">
         <h2 className="h3">Needs you</h2>
-        <span className="lab">{items.length} open</span>
+        <span className="grid h-6 min-w-6 place-items-center rounded-full bg-gold px-2 font-mono text-[12px] font-semibold text-[#141414]">{items.length}</span>
       </div>
-      {items.length === 0 ? (
-        <p className="copy px-6 py-8 !text-[14px]">Nothing is waiting on you. The team will tell you here when something is.</p>
-      ) : (
-        <ul>
-          {items.map((it, i) => (
-            <li key={it.key} className={i ? 'border-t border-[var(--line)]' : ''}>
-              <a href={it.href} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-surface md:px-6">
-                <span className="lab w-[68px] shrink-0 !text-[10px] !text-gold">{it.kind}</span>
-                <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                  <span className="truncate text-[15px] font-medium">{it.title}</span>
-                  <span className="truncate text-[13px] text-muted">{it.sub}</span>
-                </span>
-                {it.kind === 'Task' && <span className="hidden text-[13px] text-muted sm:inline">Due {day(it.due)}</span>}
-                <Icon name="arrow" size={16} className="shrink-0 text-muted transition-colors group-hover:text-gold" />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((it) => (
+          <a key={it.key} href={it.href} className="group flex items-center gap-4 rounded-[8px] border border-gold/40 bg-[rgba(220,167,51,.05)] p-4 transition-colors hover:border-gold">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold text-[#141414]">
+              <Icon name={KIND_ICON[it.kind] ?? 'arrow'} size={18} />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-[15px] font-medium">{it.title}</span>
+              <span className="truncate font-mono text-[11px] uppercase tracking-[0.1em] text-muted">{it.kind} · {it.sub}</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </RiseItem>
   );
 }
 
-function ActiveProjects() {
-  const [id, setId] = useState(activeProjects()[0]?.id ?? '');
-  const p = projectById(id);
-  if (!p) return null;
+function ProjectCards() {
+  const list = activeProjects();
+  if (!list.length) return null;
   return (
-    <section className="panel">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 pt-4 md:px-6">
-        <h2 className="h3 pb-4">Active projects</h2>
-        <div role="tablist" aria-label="Active projects" className="no-scrollbar -mb-px flex gap-6 overflow-x-auto">
-          {activeProjects().map((x) => (
-            <button key={x.id} role="tab" aria-selected={x.id === id} onClick={() => setId(x.id)} className="tab relative">
-              {x.name}
-              {x.id === id && <motion.span layoutId="ov-tab" className="absolute inset-x-0 bottom-0 h-[2px] bg-gold" transition={{ duration: 0.35, ease: EASE }} />}
-            </button>
-          ))}
-        </div>
+    <RiseItem>
+      <h2 className="h3 mb-3">Projects</h2>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {list.map((p) => (
+          <a key={p.id} href={`#/projects/${p.id}`} className="group flex flex-col gap-5 rounded-[8px] border border-[var(--line)] bg-bg p-5 transition-colors hover:border-[var(--line-strong)]" data-cursor="view">
+            <div className="flex items-center gap-5">
+              <ProgressRing value={p.progress} size={84} />
+              <div className="flex min-w-0 flex-col gap-2">
+                <span className="lab">{p.category}</span>
+                <span className="truncate font-display text-[22px] font-bold leading-none tracking-[-0.035em] transition-colors group-hover:text-gold">{p.name}</span>
+                <span className="flex items-center gap-2 text-[13px] text-muted">
+                  <Icon name="calendar" size={14} /> {day(p.due)}
+                </span>
+              </div>
+              <span className="ml-auto hidden sm:block">
+                <AvatarStack ids={p.team.map((t) => t.id).slice(0, 4)} size={28} />
+              </span>
+            </div>
+            {p.phases.length > 0 && <Phases phases={p.phases} />}
+          </a>
+        ))}
       </div>
-
-      <AnimatePresence mode="wait">
-        <motion.div key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease: EASE }} className="flex flex-col gap-7 p-5 md:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-5">
-            <div className="flex min-w-0 flex-col gap-2">
-              <span className="lab">{p.category}</span>
-              <span className="font-display text-[26px] font-normal leading-none tracking-[-0.005em] md:text-[32px]">{p.name}</span>
-              <Tag kind="project" status={p.status} />
-            </div>
-            <div className="text-right">
-              <span className="num text-[48px] text-gold md:text-[60px]">{p.progress}%</span>
-            </div>
-          </div>
-
-          <Progress value={p.progress} />
-          <Phases phases={p.phases} />
-
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-[var(--line)] pt-6 sm:grid-cols-4">
-            <div className="flex flex-col gap-2">
-              <dt className="lab !text-[10px]">Now</dt>
-              <dd className="text-[14px]">{p.milestone}</dd>
-            </div>
-            <div className="flex flex-col gap-2">
-              <dt className="lab !text-[10px]">Started</dt>
-              <dd className="text-[14px]">{day(p.start)}</dd>
-            </div>
-            <div className="flex flex-col gap-2">
-              <dt className="lab !text-[10px]">Delivery</dt>
-              <dd className="text-[14px]">
-                {day(p.due)} <span className="text-muted">· {relDays(p.due)}</span>
-              </dd>
-            </div>
-            <div className="flex flex-col gap-2">
-              <dt className="lab !text-[10px]">Team</dt>
-              <dd>
-                <AvatarStack ids={p.team.map((t) => t.id)} />
-              </dd>
-            </div>
-          </dl>
-
-          <div className="flex flex-wrap gap-2">
-            <a href={`#/projects/${p.id}`} className="btn btn-gold">
-              Open project <Icon name="arrow" size={16} />
-            </a>
-            <a href={`#/projects/${p.id}/timeline`} className="btn btn-line">
-              Timeline
-            </a>
-          </div>
-        </motion.div>
-      </AnimatePresence>
-    </section>
+    </RiseItem>
   );
 }
 
+/** Upcoming milestones on a horizontal line of dates. */
 function ComingUp() {
   const next = PROJECTS.flatMap((p) => p.milestones.filter((m) => !m.done).map((m) => ({ ...m, project: p })))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 5);
+  if (!next.length) return null;
   return (
-    <section className="panel">
-      <div className="border-b border-[var(--line)] px-5 py-4 md:px-6">
-        <h2 className="h3">Coming up</h2>
+    <RiseItem>
+      <h2 className="h3 mb-3">Coming up</h2>
+      <div className="relative rounded-[8px] border border-[var(--line)] bg-bg p-5">
+        <motion.span className="absolute left-5 right-5 top-[46px] h-px origin-left bg-[var(--line-strong)]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1, ease: EASE, delay: 0.2 }} />
+        <ol className="relative grid gap-4" style={{ gridTemplateColumns: `repeat(${next.length}, minmax(0, 1fr))` }}>
+          {next.map((m) => {
+            const soon = daysTo(m.date) <= 7;
+            return (
+              <li key={m.title + m.project.id} className="flex min-w-0 flex-col items-start gap-3">
+                <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">{day(m.date)}</span>
+                <span className={`h-[14px] w-[14px] rounded-full border-2 ${soon ? 'border-gold bg-gold' : 'border-[var(--line-strong)] bg-ink'}`} />
+                <span className="line-clamp-2 text-[13.5px] leading-[1.35]">{m.title}</span>
+              </li>
+            );
+          })}
+        </ol>
       </div>
-      <ol>
-        {next.map((m, i) => (
-          <li key={m.title + m.project.id} className={`flex items-center gap-4 px-5 py-[14px] md:px-6 ${i ? 'border-t border-[var(--line)]' : ''}`}>
-            <span className="flex w-[46px] shrink-0 flex-col items-center leading-none">
-              <span className="num text-[22px]">{m.date.slice(8, 10)}</span>
-              <span className="lab mt-1 !text-[9.5px]">{day(m.date).split(' ')[1]}</span>
-            </span>
-            <span className="flex min-w-0 flex-col gap-[3px]">
-              <span className="truncate text-[14.5px]">{m.title}</span>
-              <span className="truncate text-[12.5px] text-muted">
-                {m.project.name} · {relDays(m.date)}
-              </span>
-            </span>
-            {daysTo(m.date) <= 7 && <span className="ml-auto h-[6px] w-[6px] shrink-0 bg-gold" title="This week" />}
-          </li>
-        ))}
-      </ol>
-    </section>
+    </RiseItem>
   );
 }
 
 function Activity() {
+  if (!ACTIVITY.length) return null;
   return (
-    <section className="panel">
-      <div className="border-b border-[var(--line)] px-5 py-4 md:px-6">
-        <h2 className="h3">Recent activity</h2>
-      </div>
-      <ol className="px-5 py-2 md:px-6">
-        {ACTIVITY.slice(0, 6).map((a, i) => (
-          <li key={i} className="relative flex gap-3 py-3">
+    <RiseItem>
+      <h2 className="h3 mb-3">Latest</h2>
+      <ol className="rounded-[8px] border border-[var(--line)] bg-bg px-5 py-2">
+        {ACTIVITY.slice(0, 5).map((a, i) => (
+          <li key={i} className="flex items-center gap-3 border-b border-[var(--line)] py-3 last:border-0">
             <Avatar id={a.who} size={26} />
-            <p className="min-w-0 flex-1 text-[14px] leading-[1.45] text-copy">
-              <span className="font-medium text-cream">{a.who === CLIENT.user.id ? 'You' : PEOPLE[a.who].name.split(' ')[0]}</span> {a.text}
-              <span className="mt-1 block text-[12px] text-muted">
-                {projectById(a.projectId)?.name} · {when(a.at)}
-              </span>
-            </p>
+            <span className="min-w-0 flex-1 truncate text-[14px] text-copy">
+              <span className="font-medium text-cream">{a.who === CLIENT.user.id ? 'You' : PEOPLE[a.who].name.split(' ')[0]}</span> · {a.text}
+            </span>
+            <span className="shrink-0 font-mono text-[11px] text-muted">{when(a.at)}</span>
           </li>
         ))}
       </ol>
-    </section>
-  );
-}
-
-function RecentRequests() {
-  const { s } = useStore();
-  return (
-    <section className="panel">
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4 md:px-6">
-        <h2 className="h3">Your requests</h2>
-        <a href="#/requests" className="lab transition-colors hover:!text-gold">
-          All →
-        </a>
-      </div>
-      <ul>
-        {s.requests.slice(0, 4).map((r, i) => (
-          <li key={r.id} className={i ? 'border-t border-[var(--line)]' : ''}>
-            <a href={`#/requests/${r.id}`} className="flex flex-col gap-2 px-5 py-[14px] transition-colors hover:bg-surface md:px-6">
-              <span className="flex items-center justify-between gap-3">
-                <span className="font-mono text-[11px] text-muted">{r.id}</span>
-                <Tag kind="request" status={r.status} />
-              </span>
-              <span className="text-[14.5px]">{r.title}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The client's current sun with its Mission Log; the full Sun View is one click away. */
-function SunNow() {
-  const { suns } = useSuns();
-  const sun = suns?.filter((s) => !s.complete).sort((a, b) => (a.missionNo ?? 0) - (b.missionNo ?? 0))[0] ?? suns?.[0];
-  if (!sun) return null;
-  return (
-    <a href="#/sun" className="group mb-6 grid items-center gap-6 border-y border-[var(--line)] py-6 transition-colors hover:border-[var(--line-strong)] md:grid-cols-[auto_minmax(0,1fr)]">
-      <div className="sun-stage" style={{ ['--sun-light' as string]: String(0.04 + 0.16 * (sun.raysLit / 12)) }}>
-        <SunMark sun={sun} size={168} />
-      </div>
-      <div>
-        <MissionLog sun={sun} />
-        <span className="lab mt-3 inline-block transition-colors group-hover:!text-gold">Open Sun View →</span>
-      </div>
-    </a>
+    </RiseItem>
   );
 }
 
 export default function Overview() {
   const { s } = useStore();
-  const ACTIVE = activeProjects();
-  const overall = ACTIVE.length ? Math.round(ACTIVE.reduce((n, p) => n + p.progress, 0) / ACTIVE.length) : 0;
+  const active = activeProjects();
+  const overall = active.length ? Math.round(active.reduce((n, p) => n + p.progress, 0) / active.length) : 0;
   const today = new Date();
-  const hour = today.getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const awaiting = s.deliverables.filter((d) => d.status === 'awaiting').length;
-  const open = s.requests.filter((r) => r.status !== 'done').length;
+  const open = s.requests.filter((r) => !['done', 'declined', 'cancelled'].includes(r.status));
+  const byStage = [
+    open.filter((r) => r.status === 'submitted').length,
+    open.filter((r) => r.status === 'in-review' || r.status === 'awaiting-you').length,
+    open.filter((r) => r.status === 'in-progress').length,
+  ];
 
   return (
     <>
       <header className="mb-8 flex flex-col gap-3 md:mb-10">
-        <span className="lab !text-gold">{today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-        <h1 className="h1">{greeting}, {CLIENT.user.name.split(' ')[0]}.</h1>
-        <p className="copy max-w-[56ch]">
-          {PROJECTS.length === 0 ? 'Your AURIC team has not set up a project for you yet. They will appear here as soon as they do. ' : ''}
-          {awaiting > 0 ? `${awaiting === 1 ? 'One piece of work is' : `${awaiting} pieces of work are`} waiting for your review. ` : ''}
-          {PROJECTS.length > 0 ? 'Everything else is moving: here is where each project stands today.' : ''}
-        </p>
+        <Scramble text={today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} className="lab !text-gold" />
+        <TitleReveal className="h1" lines={[<>Hi, {CLIENT.user.name.split(' ')[0]}<span className="text-gold">.</span></>]} />
       </header>
 
-      <SunNow />
+      <Stagger className="flex flex-col gap-8" step={0.08}>
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <SunHero />
+          <div className="grid grid-cols-2 gap-3">
+            <Tile label="Progress" href="#/projects" icon="projects">
+              <ProgressRing value={overall} size={88} />
+            </Tile>
+            <Tile label="To review" href="#/deliverables" icon="deliverables" hot={awaiting > 0 && can('approve:deliverable')}>
+              <CountUp value={awaiting} pad={2} className={`num text-[56px] ${awaiting ? 'text-gold' : ''}`} />
+            </Tile>
+            <Tile label="Requests" href="#/requests" icon="requests">
+              <div className="flex flex-col gap-3">
+                <CountUp value={open.length} pad={2} className="num text-[56px]" />
+                <div className="flex gap-1" aria-label="Submitted, in review, in progress">
+                  {byStage.map((n, i) => (
+                    <span key={i} className="h-[6px] flex-1 rounded-full" style={{ background: n ? (i === 2 ? 'var(--gold)' : 'var(--cream)') : 'rgba(244,241,232,.1)', opacity: n ? 0.4 + i * 0.3 : 1 }} title={`${n}`} />
+                  ))}
+                </div>
+              </div>
+            </Tile>
+            <Tile label="Projects" href="#/projects" icon="sun">
+              <div className="flex flex-col gap-3">
+                <CountUp value={active.length} pad={2} className="num text-[56px]" />
+                <DrawBar value={PROJECTS.length ? ((PROJECTS.length - active.length) / PROJECTS.length) * 100 : 0} />
+              </div>
+            </Tile>
+          </div>
+        </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--line)] xl:grid-cols-4">
-        <Stat label="Active projects" value={ACTIVE.length} note={`${PROJECTS.length - ACTIVE.length} completed with AURIC`} href="#/projects" />
-        <Stat label="Overall progress" value={`${overall}%`} note="Across active projects">
-          <Ring value={overall} size={44} />
-        </Stat>
-        <Stat label="Awaiting review" value={awaiting} note="Deliverables for you" href="#/deliverables" />
-        <Stat label="Open requests" value={open} note="Being handled by the team" href="#/requests" />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <NeedsYou />
-          <ActiveProjects />
+        <NeedsYou />
+        <ProjectCards />
+        <div className="grid gap-8 xl:grid-cols-2">
+          <ComingUp />
           <Activity />
         </div>
-        <div className="grid min-w-0 content-start gap-6 md:grid-cols-2 xl:grid-cols-1">
-          <ComingUp />
-          <RecentRequests />
-        </div>
-      </div>
+      </Stagger>
     </>
   );
 }

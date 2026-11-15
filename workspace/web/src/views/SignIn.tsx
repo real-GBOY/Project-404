@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AuricMark } from '../components/ui';
+import { SpinningBadge, TitleReveal } from '../components/motion/Motion';
 import { useAuth } from '../lib/auth';
 import { login as probe } from '../lib/api';
 
@@ -45,10 +46,18 @@ export default function SignIn() {
   return (
     <main className="grid min-h-screen place-items-center px-5 py-12">
       <div className="w-full max-w-[420px]">
-        <div className="mb-8 flex items-center gap-3 text-gold">
-          <AuricMark size={28} />
-          <span className="font-pixel text-[12px] text-cream">
-            A<span className="text-gold">U</span>RIC <span className="text-muted">Workspace</span>
+        <div className="mb-8 flex items-center justify-between gap-6">
+          <div className="flex flex-col gap-5">
+            <span className="flex items-center gap-3 text-gold">
+              <AuricMark size={28} />
+              <span className="font-pixel text-[12px] text-cream">
+                A<span className="text-gold">U</span>RIC <span className="text-muted">Workspace</span>
+              </span>
+            </span>
+            <TitleReveal className="h1" lines={['Welcome', <>back<span className="text-gold">.</span></>]} />
+          </div>
+          <span className="hidden shrink-0 sm:block">
+            <SpinningBadge text="AURIC · WORKSPACE · PROJECTS · SUNS · " size={124} />
           </span>
         </div>
 
@@ -75,8 +84,6 @@ export default function SignIn() {
               void submit();
             }}
           >
-            <h1 className="h2">Sign in</h1>
-            <p className="copy !text-[14px]">Your projects, requests and deliverables with AURIC, in one place.</p>
             <label className="flex flex-col gap-2">
               <span className="lab">Email</span>
               <input className="field" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

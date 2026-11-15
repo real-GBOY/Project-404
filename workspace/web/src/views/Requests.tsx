@@ -1,9 +1,9 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import { PEOPLE, PROJECTS, type ClientRequest, type RequestType } from '../lib/data';
 import { day } from '../lib/format';
 import { go, projectById, useStore } from '../lib/store';
 import { Avatar, Empty, Icon, PageHead, Sheet, SheetHead, Tag } from '../components/ui';
+import { CountUp, RiseItem, Stagger } from '../components/motion/Motion';
 
 const TYPES: { t: RequestType; d: string }[] = [
   { t: 'Revision', d: 'Change something we made' },
@@ -14,40 +14,6 @@ const TYPES: { t: RequestType; d: string }[] = [
 
 const STEPS = ['Submitted', 'Picked up', 'In progress', 'Done'];
 const stepOf = (r: ClientRequest) => (r.status === 'done' ? 3 : r.status === 'in-progress' ? 2 : r.status === 'in-review' || r.status === 'awaiting-you' ? 1 : 0);
-
-function Row({ r }: { r: ClientRequest }) {
-  const p = projectById(r.projectId);
-  return (
-    <a href={`#/requests/${r.id}`} className="group grid gap-3 border-b border-[var(--line)] px-1 py-5 transition-colors hover:bg-bg md:grid-cols-[90px_minmax(0,1fr)_170px_190px_20px] md:items-center md:gap-6 md:px-5">
-      <span className="flex items-center justify-between gap-3 md:block">
-        <span className="font-mono text-[12px] text-muted">{r.ref}</span>
-        <span className="md:hidden">
-          <Tag kind="request" status={r.status} />
-        </span>
-      </span>
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-[15.5px] transition-colors group-hover:text-gold">{r.title}</span>
-        <span className="text-[13px] text-muted">
-          {r.type} · {p?.name}
-          {r.priority === 'High' && <span className="text-gold"> · High priority</span>}
-        </span>
-      </span>
-      <span className="hidden text-[13.5px] text-copy md:block">
-        {r.owner ? (
-          <span className="flex items-center gap-2">
-            <Avatar id={r.owner} size={24} /> {PEOPLE[r.owner].name.split(' ')[0]}
-          </span>
-        ) : (
-          <span className="text-muted">Being assigned</span>
-        )}
-      </span>
-      <span className="hidden md:block">
-        <Tag kind="request" status={r.status} />
-      </span>
-      <Icon name="arrow" size={16} className="hidden text-muted transition-colors group-hover:text-gold md:block" />
-    </a>
-  );
-}
 
 function Detail({ r, onClose }: { r: ClientRequest; onClose: () => void }) {
   const { dispatch } = useStore();
@@ -267,42 +233,75 @@ function Compose({ onClose, project }: { onClose: () => void; project?: string }
   );
 }
 
+const COLUMNS: { key: string; label: string; match: (r: ClientRequest) => boolean }[] = [
+  { key: 'sent', label: 'Sent', match: (r) => r.status === 'submitted' },
+  { key: 'review', label: 'Reviewing', match: (r) => r.status === 'in-review' || r.status === 'awaiting-you' },
+  { key: 'progress', label: 'In progress', match: (r) => r.status === 'in-progress' },
+  { key: 'done', label: 'Done', match: (r) => ['done', 'declined', 'cancelled'].includes(r.status) },
+];
+const TYPE_ICON: Record<string, string> = { Revision: 'deliverables', 'New task': 'plus', 'Extra service': 'sun', Support: 'support' };
+
+/** One request as a card on the board: an icon for its type, the title, and who has it. */
+function Card({ r }: { r: ClientRequest }) {
+  const waiting = r.status === 'awaiting-you';
+  const closed = r.status === 'declined' || r.status === 'cancelled';
+  return (
+    <RiseItem as="li">
+      <a href={`#/requests/${r.id}`} className={`group flex flex-col gap-3 rounded-[8px] border p-4 transition-colors ${waiting ? 'border-gold bg-[rgba(220,167,51,.06)]' : 'border-[var(--line)] bg-ink hover:border-[var(--line-strong)]'} ${closed ? 'opacity-55' : ''}`}>
+        <span className="flex items-center justify-between gap-2">
+          <span className={`grid h-8 w-8 place-items-center rounded-full ${waiting ? 'bg-gold text-[#141414]' : 'border border-[var(--line-strong)] text-muted'}`}>
+            <Icon name={TYPE_ICON[r.type] ?? 'requests'} size={14} />
+          </span>
+          {r.approval === 'pending' && !closed && <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-gold">Scope check</span>}
+          {waiting && <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-gold">Your turn</span>}
+          {r.status === 'declined' && <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted">Declined</span>}
+        </span>
+        <span className="text-[14.5px] font-medium leading-[1.35] transition-colors group-hover:text-gold">{r.title}</span>
+        <span className="flex items-center justify-between gap-2">
+          <span className="truncate font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">{projectById(r.projectId)?.name}</span>
+          {r.owner ? <Avatar id={r.owner} size={22} /> : <span className="h-[22px] w-[22px] rounded-full border border-dashed border-[var(--line-strong)]" title="Being assigned" />}
+        </span>
+      </a>
+    </RiseItem>
+  );
+}
+
 export default function Requests({ id, compose, project }: { id?: string; compose?: boolean; project?: string }) {
   const { s } = useStore();
-  const [tab, setTab] = useState<'open' | 'done'>('open');
-  const list = s.requests.filter((r) => (tab === 'open' ? r.status !== 'done' : r.status === 'done'));
   const selected = s.requests.find((r) => r.id === id);
   const close = () => go('#/requests');
 
   return (
     <>
-      <PageHead eyebrow="Requests" title="Ask for anything. Follow it to done.">
+      <PageHead eyebrow="Ask anything" title="Requests">
         <a href="#/requests/new" className="btn btn-gold">
           <Icon name="plus" size={16} /> New request
         </a>
       </PageHead>
 
-      <div className="mb-4 flex gap-2" role="tablist" aria-label="Request status">
-        <button role="tab" aria-selected={tab === 'open'} onClick={() => setTab('open')} className="chip">
-          Open · {s.requests.filter((r) => r.status !== 'done').length}
-        </button>
-        <button role="tab" aria-selected={tab === 'done'} onClick={() => setTab('done')} className="chip">
-          Completed · {s.requests.filter((r) => r.status === 'done').length}
-        </button>
-      </div>
-
-      <div className="lab hidden grid-cols-[90px_minmax(0,1fr)_170px_190px_20px] gap-6 border-b border-[var(--line)] px-5 pb-3 !text-[10px] md:grid">
-        <span>ID</span>
-        <span>Request</span>
-        <span>Owner</span>
-        <span>Status</span>
-        <span />
-      </div>
-      <AnimatePresence mode="wait">
-        <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-          {list.length ? list.map((r) => <Row key={r.id} r={r} />) : <Empty>No requests here yet.</Empty>}
-        </motion.div>
-      </AnimatePresence>
+      {s.requests.length === 0 ? (
+        <Empty>No requests yet.</Empty>
+      ) : (
+        <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-4">
+          {COLUMNS.map((col) => {
+            const items = s.requests.filter(col.match);
+            return (
+              <section key={col.key} className="w-[78vw] shrink-0 snap-start rounded-[8px] border border-[var(--line)] bg-bg p-3 md:w-auto">
+                <header className="mb-3 flex items-center justify-between px-1">
+                  <span className="lab">{col.label}</span>
+                  <CountUp value={items.length} className="font-display text-[18px] font-bold tracking-[-0.04em]" />
+                </header>
+                <Stagger as="ol" className="flex flex-col gap-2" step={0.05}>
+                  {items.map((r) => (
+                    <Card key={r.id} r={r} />
+                  ))}
+                  {items.length === 0 && <li className="rounded-[8px] border border-dashed border-[var(--line)] py-6 text-center font-mono text-[11px] uppercase tracking-[0.1em] text-muted">Empty</li>}
+                </Stagger>
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       <Sheet open={!!selected} onClose={close} label="Request">
         {selected && <Detail r={selected} onClose={close} />}

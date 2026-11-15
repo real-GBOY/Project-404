@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Empty, PageHead, Progress } from '../../components/ui';
+import { Empty, Icon, PageHead } from '../../components/ui';
+import { ProgressRing, RiseItem, Stagger } from '../../components/motion/Motion';
 import { useAuth } from '../../lib/auth';
 import { api } from '../../lib/api';
 import { del, ErrorNote, Field, Loading, patch, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
 import SunSetup from './SunSetup';
 
-type Project = { id: string; name: string; kind: string; status: string; progressPct: number; dueOn: string | null; summary: string };
+type Project = { id: string; name: string; kind: string; status: string; progressPct: number; dueOn: string | null; summary: string; missionNo?: number | null };
 
 export function WorkProjects() {
   const { can, ctx } = useInternal();
@@ -37,18 +38,28 @@ export function WorkProjects() {
         </form>
       )}
       {loading && !data ? <Loading what="Loading projects" /> : error && !data ? <ErrorNote message={error} retry={reload} /> : !data?.length ? <Empty>No projects for this client yet.</Empty> : (
-        <ul className="panel">
+        <Stagger className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" step={0.06}>
           {data.map((p) => (
-            <li key={p.id}>
-              <a href={`#/work/projects/${p.id}`} className="grid gap-3 border-b border-[var(--line)] px-5 py-5 transition-colors last:border-0 hover:bg-surface md:grid-cols-[minmax(0,1fr)_160px_140px_90px] md:items-center">
-                <span className="min-w-0"><span className="block font-medium">{p.name}</span><span className="block truncate text-[13px] text-muted">{p.kind} · {p.summary || 'No summary'}</span></span>
-                <span><Progress value={p.progressPct} /><span className="text-[12px] text-muted">{p.progressPct}%</span></span>
-                <StatusPill value={p.status} />
-                <span className="text-[13px] text-muted">{shortDate(p.dueOn)}</span>
+            <RiseItem key={p.id}>
+              <a href={`#/work/projects/${p.id}`} data-cursor="view" className="group flex h-full flex-col gap-5 rounded-[8px] border border-[var(--line)] bg-bg p-5 transition-colors hover:border-[var(--line-strong)]">
+                <span className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">Mission {String(p.missionNo ?? 0).padStart(3, '0')}</span>
+                  <StatusPill value={p.status} />
+                </span>
+                <span className="flex items-center gap-4">
+                  <ProgressRing value={p.progressPct} size={76} />
+                  <span className="min-w-0">
+                    <span className="lab block !text-[10px]">{p.kind}</span>
+                    <span className="block truncate font-display text-[20px] font-bold leading-[1.05] tracking-[-0.035em] transition-colors group-hover:text-gold">{p.name}</span>
+                  </span>
+                </span>
+                <span className="mt-auto flex items-center gap-2 border-t border-[var(--line)] pt-3 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                  <Icon name="calendar" size={13} /> {shortDate(p.dueOn)}
+                </span>
               </a>
-            </li>
+            </RiseItem>
           ))}
-        </ul>
+        </Stagger>
       )}
     </>
   );

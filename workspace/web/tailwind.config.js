@@ -1,6 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-// Art direction: Mission Control x Gold Sun. Near-black, cream and one gold; Instrument Serif headlines,
-// IBM Plex Sans text, IBM Plex Mono for data only (Amiri / IBM Plex Sans Arabic for Arabic).
+// Same tokens as the AURIC website (Auric/tailwind.config.js) so the two read as one brand.
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
@@ -19,14 +18,13 @@ export default {
         copy: '#B3AFA6',
         dim: '#8A867E',
         charcoal: '#3A3A3F',
-        // Done reads as cream: the gold is kept for what matters (a lit ray, a key word, a button).
-        ok: '#F4F1E8',
+        ok: '#7FD18B',
       },
       fontFamily: {
         pixel: ['"Press Start 2P"', 'monospace'],
-        display: ['"Instrument Serif"', 'Amiri', 'Georgia', 'serif'],
-        sans: ['"IBM Plex Sans"', '"IBM Plex Sans Arabic"', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        display: ['Unbounded', 'sans-serif'],
+        sans: ['Geist', 'system-ui', 'sans-serif'],
+        mono: ['"Geist Mono"', 'monospace'],
       },
     },
   },

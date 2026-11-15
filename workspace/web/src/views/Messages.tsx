@@ -107,7 +107,7 @@ export default function Messages({ id }: { id?: string }) {
   return (
     <>
       <div className={open ? 'hidden lg:block' : ''}>
-        <PageHead eyebrow="Messages" title="Every conversation, with its project." />
+        <PageHead eyebrow="Your team" title="Messages" />
       </div>
 
       <div className="grid gap-6 lg:h-[calc(100vh-290px)] lg:min-h-[520px] lg:grid-cols-[340px_minmax(0,1fr)]">

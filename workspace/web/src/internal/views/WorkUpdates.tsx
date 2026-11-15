@@ -18,7 +18,7 @@ export default function WorkUpdates() {
 
   return (
     <>
-      <PageHead eyebrow="Updates" title="What the client reads." />
+      <PageHead eyebrow="To the client" title="Updates" />
       {can('create:update') && (
         <form className="panel mb-8 grid gap-4 p-5 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void act(() => post('/workspace/updates', { projectId: f.projectId, title: f.title.trim(), body: f.body.trim() }), 'Saved as a draft. Publish it when it is ready for the client.', async () => { setF({ projectId: '', title: '', body: '' }); await list.reload(); }); }}>
           <Field label="Project"><select className="field" required value={f.projectId} onChange={(e) => setF({ ...f, projectId: e.target.value })}><option value="">Choose…</option>{(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>

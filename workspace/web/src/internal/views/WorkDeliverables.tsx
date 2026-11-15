@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { Empty, PageHead, Sheet, SheetHead } from '../../components/ui';
+import { Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
+import { RiseItem, Stagger } from '../../components/motion/Motion';
+
+const KIND_ICON: Record<string, string> = { video: 'play', design: 'deliverables', document: 'requests', build: 'projects', other: 'deliverables' };
 import { ErrorNote, Field, Loading, label, post, shortDate, StatusPill, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
 
@@ -22,7 +25,7 @@ export default function WorkDeliverables({ id }: { id?: string }) {
 
   return (
     <>
-      <PageHead eyebrow="Deliverables" title="Work for the client to review.">
+      <PageHead eyebrow="Client review" title="Deliverables">
         {can('create:deliverable') && <button className="btn btn-gold" onClick={() => setOpen(!open)}>{open ? 'Close' : 'New deliverable'}</button>}
       </PageHead>
       {open && (
@@ -39,16 +42,26 @@ export default function WorkDeliverables({ id }: { id?: string }) {
         </form>
       )}
       {list.loading && !list.data ? <Loading what="Loading deliverables" /> : list.error && !list.data ? <ErrorNote message={list.error} retry={list.reload} /> : !list.data?.length ? <Empty>No deliverables yet.</Empty> : (
-        <ul className="panel">
+        <Stagger className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" step={0.05}>
           {list.data.map((d) => (
-            <li key={d.id}>
-              <a href={`#/work/deliverables/${d.id}`} className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-5 py-4 transition-colors last:border-0 hover:bg-surface">
-                <span className="min-w-0"><span className="block font-medium">{d.title}</span><span className="block text-[12.5px] text-muted">{pname.get(d.projectId) ?? 'Project'} · {label(d.kind)} · v{d.currentVersion}</span></span>
-                <StatusPill value={d.status} />
+            <RiseItem key={d.id}>
+              <a href={`#/work/deliverables/${d.id}`} data-cursor="view" className={`group flex h-full flex-col gap-4 rounded-[8px] border p-5 transition-colors ${d.status === 'draft' ? 'border-dashed border-[var(--line-strong)] bg-ink' : 'border-[var(--line)] bg-bg hover:border-[var(--line-strong)]'}`}>
+                <span className="grid aspect-[16/9] place-items-center rounded-[6px] border border-[var(--line)] bg-surface">
+                  <span className="grid h-12 w-12 place-items-center rounded-full border border-gold text-gold">
+                    <Icon name={KIND_ICON[d.kind] ?? 'deliverables'} size={20} />
+                  </span>
+                </span>
+                <span className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-medium transition-colors group-hover:text-gold">{d.title}</span>
+                    <span className="block truncate font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">{pname.get(d.projectId) ?? 'Project'} · v{d.currentVersion}</span>
+                  </span>
+                  <StatusPill value={d.status} />
+                </span>
               </a>
-            </li>
+            </RiseItem>
           ))}
-        </ul>
+        </Stagger>
       )}
       <Sheet open={!!id} onClose={() => { window.location.hash = '/work/deliverables'; }} label="Deliverable">
         {id && sel ? <Detail key={sel.id} d={sel} project={pname.get(sel.projectId) ?? 'Project'} reload={list.reload} /> : id ? <Loading /> : null}

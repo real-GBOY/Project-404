@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, type ReactNode } from 'react';
+import { Scramble, TitleReveal } from './motion/Motion';
 import { CLIENT, PEOPLE, type DeliverableStatus, type ProjectStatus, type RequestStatus } from '../lib/data';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
@@ -76,7 +77,7 @@ export function Avatar({ id, size = 28, ring = false }: { id: string; size?: num
   return (
     <span
       title={p ? `${p.name}, ${p.role}` : id}
-      className={`grid shrink-0 place-items-center rounded-full font-display font-normal ${client ? 'bg-cream text-[#141414]' : 'bg-gold text-[#141414]'} ${ring ? 'border-2 border-bg' : ''}`}
+      className={`grid shrink-0 place-items-center rounded-full font-display font-bold ${client ? 'bg-cream text-[#141414]' : 'bg-gold text-[#141414]'} ${ring ? 'border-2 border-bg' : ''}`}
       style={{ width: size, height: size, fontSize: Math.max(9, size * 0.34) }}
     >
       {p?.initials ?? '?'}
@@ -158,12 +159,13 @@ export function Tag({ kind, status }: { kind: 'project'; status: ProjectStatus }
 
 /* ── Layout helpers ────────────────────────────────────────────────────── */
 
+/** Page title the website way: a decoding label, then a short headline sliding up, ending on a gold dot. */
 export function PageHead({ eyebrow, title, children }: { eyebrow: string; title: ReactNode; children?: ReactNode }) {
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-5 md:mb-10">
       <div className="flex min-w-0 flex-col gap-3">
-        <span className="lab !text-gold">{eyebrow}</span>
-        <h1 className="h1 text-balance">{title}</h1>
+        <Scramble text={eyebrow} className="lab !text-gold" />
+        <TitleReveal className="h1" lines={[typeof title === 'string' ? <>{title}<span className="text-gold">.</span></> : title]} />
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </header>

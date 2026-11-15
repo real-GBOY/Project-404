@@ -5,6 +5,8 @@ import { StoreProvider, useRoute, useStore, type Route } from './lib/store';
 import { AuthProvider, useAuth } from './lib/auth';
 import SignIn from './views/SignIn';
 import ErrorBoundary from './components/ErrorBoundary';
+import Cursor from './components/motion/Cursor';
+import { Curtain } from './components/motion/Motion';
 import InternalApp from './internal/InternalApp';
 import { api } from './lib/api';
 import type { Ctx } from './internal/kit';
@@ -134,6 +136,8 @@ function Gate() {
 export default function App() {
   return (
     <ErrorBoundary>
+      <Curtain />
+      <Cursor />
       <AuthProvider>
         <Gate />
       </AuthProvider>
