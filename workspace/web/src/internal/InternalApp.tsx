@@ -148,7 +148,7 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
             <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-16 pt-7 md:px-8 md:pt-10 xl:px-12">
               {switching ? <Loading what="Switching workspace" /> : (
                 <AnimatePresence mode="wait" initial={false}>
-                  <motion.div key={key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: EASE }}>
+                  <motion.div key={key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.25, ease: EASE }}>
                     <Screen path={path} ctx={ctx} can={can} />
                   </motion.div>
                 </AnimatePresence>
