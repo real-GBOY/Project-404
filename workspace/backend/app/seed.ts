@@ -6,6 +6,7 @@ import { runAsSystem } from "@core/kernel/logging/context.js";
 import { moduleLogger } from "@core/kernel/logging/logger.js";
 import { seedRbacDefinitions } from "@core/rbac/application/seed.js";
 import { RbacRepository } from "@core/rbac/infrastructure/rbac-repository.js";
+import { BootstrapService } from "@workspace/workspace/clients/bootstrap.service.js";
 import { WORKSPACE_PERMISSIONS } from "@workspace/workspace/permissions.js";
 import { WORKSPACE_ROLES } from "@workspace/workspace/shared/roles.js";
 
@@ -22,6 +23,7 @@ export class AppSeedService {
   constructor(
     private readonly coreSeed: SeedService,
     private readonly rbac: RbacRepository,
+    private readonly bootstrap: BootstrapService,
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
 
@@ -36,5 +38,8 @@ export class AppSeedService {
       { permissions: WORKSPACE_PERMISSIONS.length, roles: WORKSPACE_ROLES.map((r) => r.key) },
       "workspace RBAC seeded",
     );
+
+    // Roles must exist before the first administrator is assigned one.
+    await this.bootstrap.ensureInternalOrganization();
   }
 }

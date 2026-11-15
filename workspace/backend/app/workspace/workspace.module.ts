@@ -1,10 +1,48 @@
 import { Module } from "@nestjs/common";
+import { AuditModule, EventsModule } from "@core/index.js";
+import { IdentityModule } from "@core/identity/identity.module.js";
+import { OrganizationsModule } from "@core/organizations/organizations.module.js";
+import { RbacModule } from "@core/rbac/rbac.module.js";
+import { ClientsService } from "./clients/clients.service.js";
+import { AccountsService } from "./clients/accounts.service.js";
+import { BootstrapService } from "./clients/bootstrap.service.js";
+import { DirectoryService } from "./projects/directory.service.js";
+import { ProjectsService } from "./projects/projects.service.js";
+import { RequestsService } from "./requests/requests.service.js";
+import { DeliverablesService } from "./deliverables/deliverables.service.js";
+import { UpdatesService } from "./updates/updates.service.js";
+import { NotesService } from "./notes/notes.service.js";
+import { ClientsController, DirectoryController, NotesController } from "./api/staff.controllers.js";
+import {
+  DeliverablesController,
+  ProjectsController,
+  RequestsController,
+  UpdatesController,
+} from "./api/project.controllers.js";
 
-/**
- * The Workspace domain: clients, projects, team, tasks and milestones, requests, deliverables,
- * updates and internal notes. Business modules are added here phase by phase; Core capabilities
- * (identity, organizations, RBAC, files, notifications, messaging, audit, events) are composed in
- * `app/app.module.ts` and reached only through Core's DI tokens and interfaces.
- */
-@Module({})
+/** The Workspace domain: client registry, projects, requests, deliverables, updates and internal notes. */
+@Module({
+  imports: [AuditModule, EventsModule, IdentityModule, OrganizationsModule, RbacModule],
+  controllers: [
+    ClientsController,
+    DirectoryController,
+    NotesController,
+    ProjectsController,
+    RequestsController,
+    DeliverablesController,
+    UpdatesController,
+  ],
+  providers: [
+    AccountsService,
+    ClientsService,
+    BootstrapService,
+    DirectoryService,
+    ProjectsService,
+    RequestsService,
+    DeliverablesService,
+    UpdatesService,
+    NotesService,
+  ],
+  exports: [BootstrapService, ClientsService, ProjectsService, RequestsService, DeliverablesService, UpdatesService],
+})
 export class WorkspaceModule {}

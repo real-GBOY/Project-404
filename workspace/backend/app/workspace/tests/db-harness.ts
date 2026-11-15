@@ -1,4 +1,4 @@
-import { config as loadEnv } from "dotenv";
+import { ORIGINAL, TEST_DB, withDb } from "./test-env.js";
 import pg from "pg";
 import { migrateToLatest } from "../../../scripts/migrate.js";
 
@@ -13,29 +13,15 @@ import { migrateToLatest } from "../../../scripts/migrate.js";
  * Each check runs as `auric_workspace_app` (NOBYPASSRLS) in a transaction that sets the tenant context the
  * way Core's request pipeline does (`app.organization_id`, `app.user_id`), then rolls back.
  */
-loadEnv();
-
-const TEST_DB = "auric_workspace_test";
-
-function envUrl(name: string): URL | null {
-  const raw = process.env[name];
-  return raw ? new URL(raw) : null;
-}
-
-function withDb(url: URL, db: string): string {
-  const u = new URL(url.toString());
-  u.pathname = `/${db}`;
-  return u.toString();
-}
-
-const owner = envUrl("AURIC_DATABASE_URL");
-const app = envUrl("AURIC_APP_DATABASE_URL");
+const owner = ORIGINAL.owner ? new URL(ORIGINAL.owner) : null;
+const app = ORIGINAL.app ? new URL(ORIGINAL.app) : null;
 
 /** Integration suites are skipped unless the owner and the Workspace app-role URLs are configured. */
 export const hasWorkspaceTestDb = Boolean(owner && app);
 
 export const OWNER_URL = owner ? withDb(owner, TEST_DB) : "";
 export const APP_URL = app ? withDb(app, TEST_DB) : "";
+export { TEST_DB };
 
 /** Create (if needed) and reset the test database, then apply every migration as the schema owner. */
 export async function prepareDatabase(): Promise<void> {
