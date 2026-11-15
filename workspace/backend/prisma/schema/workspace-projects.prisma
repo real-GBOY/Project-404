@@ -1,0 +1,84 @@
+// app/workspace — projects, team, phases, milestones, tasks. Product domain (not Core).
+//
+// Tenancy: every table here belongs to a CLIENT organization (organization_id = the client's org).
+// The authoritative DDL (composite keys, composite FKs, CHECKs, triggers, RLS) is in
+// prisma/migrations/20260115120000_workspace_core_domain; these models mirror the columns for the
+// Prisma -> Kysely type generator only.
+
+model workspace_projects {
+  id               String    @id
+  organization_id  String
+  name             String
+  slug             String
+  /// @kyselyType('video' | 'design' | 'content' | 'website' | 'app' | 'system' | 'strategy' | 'other')
+  kind             String    @default("other")
+  summary          String    @default("")
+  /// Short bullet list shown on the project overview (JSON array of strings).
+  objectives       Json      @default("[]")
+  /// @kyselyType('on-track' | 'in-review' | 'waiting' | 'complete')
+  status           String    @default("on-track")
+  /// Staff override of the computed (tasks-done) progress; NULL = computed.
+  manual_progress_pct Int?
+  start_on         DateTime? @db.Date
+  due_on           DateTime? @db.Date
+  /// The AURIC project owner (a staff user).
+  owner_user_id    String
+  created_by       String
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+model workspace_project_members {
+  id               String   @id
+  organization_id  String
+  project_id       String
+  user_id          String
+  /// Display label, e.g. "Account manager", "Lead editor", "Marketing Director".
+  member_role      String
+  /// @kyselyType('staff' | 'client')
+  kind             String
+  added_by         String
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model workspace_phases {
+  id               String    @id
+  organization_id  String
+  project_id       String
+  name             String
+  position         Int
+  /// @kyselyType('done' | 'active' | 'next')
+  status           String    @default("next")
+  starts_on        DateTime? @db.Date
+  ends_on          DateTime? @db.Date
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+model workspace_milestones {
+  id               String    @id
+  organization_id  String
+  project_id       String
+  phase_id         String?
+  title            String
+  due_on           DateTime  @db.Date
+  completed_at     DateTime? @db.Timestamptz(6)
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+model workspace_tasks {
+  id               String    @id
+  organization_id  String
+  project_id       String
+  phase_id         String?
+  title            String
+  owner_user_id    String?
+  due_on           DateTime? @db.Date
+  completed_at     DateTime? @db.Timestamptz(6)
+  /// false = internal-only: hidden from client sessions by a restrictive RLS policy, not just by the API.
+  client_visible   Boolean   @default(true)
+  created_by       String
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+}
