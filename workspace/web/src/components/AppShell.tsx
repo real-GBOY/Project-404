@@ -1,0 +1,110 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useState, type ReactNode } from 'react';
+import { EASE, Icon, Logo } from './ui';
+import { useAuth } from '../lib/auth';
+import { ToastProvider } from '../internal/kit';
+
+/*
+ * The one shell every experience uses (admin, team member, client): a sidebar on desktop, an icon rail on tablets,
+ * a bottom bar on phones, the page area with the website's enter motion, and a toast.
+ */
+
+export type NavItem = { key: string; label: string; href: string; icon: string };
+
+const parse = (hash: string) => hash.replace(/^#\/?/, '').split('?')[0]!.split('/').filter(Boolean);
+
+export function useHashPath() {
+  const [h, setH] = useState(() => parse(window.location.hash));
+  useEffect(() => {
+    const on = () => setH(parse(window.location.hash));
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return h;
+}
+
+export default function AppShell({ eyebrow, title, nav, active, banner, children, pageKey }: { eyebrow: string; title: string; nav: NavItem[]; active: string; banner: string; children: ReactNode; pageKey: string }) {
+  const { session, signOut } = useAuth();
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 3800);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [pageKey]);
+
+  return (
+    <ToastProvider value={setToast}>
+      <div className="flex min-h-screen bg-ink">
+        <aside className="sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--line)] bg-ink md:flex md:w-[76px] lg:w-[248px]">
+          <a href="#/" className="flex h-[72px] items-center justify-center border-b border-[var(--line)] lg:justify-start lg:px-6">
+            <span className="hidden lg:inline"><Logo /></span>
+            <span className="lg:hidden"><Logo word={false} /></span>
+          </a>
+          <div className="hidden px-6 pb-2 pt-7 lg:block">
+            <span className="lab !text-gold">{eyebrow}</span>
+            <div className="mt-2 truncate font-display text-[15px] font-bold tracking-[-0.02em]">{title}</div>
+          </div>
+          <nav className="flex flex-col gap-1 px-3 pt-4 lg:pt-3" aria-label="Main">
+            {nav.map((n) => {
+              const on = active === n.key;
+              return (
+                <a key={n.key} href={n.href} aria-current={on ? 'page' : undefined} title={n.label}
+                  className={`relative flex h-11 items-center justify-center gap-3 rounded-[4px] text-[14px] transition-colors lg:justify-start lg:px-3 ${on ? 'bg-surface text-cream' : 'text-muted hover:bg-surface hover:text-cream'}`}>
+                  {on && <motion.span layoutId="nav-bar" className="absolute inset-y-2 left-0 w-[2px] bg-gold" transition={{ duration: 0.35, ease: EASE }} />}
+                  <Icon name={n.icon} />
+                  <span className="hidden lg:inline">{n.label}</span>
+                </a>
+              );
+            })}
+          </nav>
+          <div className="mt-auto flex flex-col gap-1 border-t border-[var(--line)] px-3 py-4">
+            <button onClick={() => void signOut()} title="Sign out" className="flex h-11 items-center justify-center gap-3 rounded-[4px] text-[14px] text-muted transition-colors hover:bg-surface hover:text-cream lg:justify-start lg:px-3">
+              <Icon name="close" /><span className="hidden lg:inline">Sign out</span>
+            </button>
+            <div className="hidden truncate px-3 text-[12px] text-muted lg:block">{session?.user.displayName ?? session?.user.email}</div>
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-4 border-b border-[var(--line)] bg-[rgba(10,10,11,.92)] px-4 backdrop-blur md:h-[72px] md:px-8 xl:px-12">
+            <a href="#/" className="flex items-center gap-3 md:hidden"><Logo word={false} /><span className="truncate font-display text-[14px] font-bold">{title}</span></a>
+            <span className="lab hidden !text-[10.5px] md:inline">{banner}</span>
+            <button onClick={() => void signOut()} className="btn btn-line !min-h-[34px] !px-3 text-[12.5px] md:hidden">Sign out</button>
+          </div>
+          <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-[110px] pt-7 md:px-8 md:pb-16 md:pt-10 xl:px-12">
+            <motion.div key={pageKey} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE }}>
+              {children}
+            </motion.div>
+          </main>
+        </div>
+
+        {/* Phone bottom bar */}
+        <nav className="fixed inset-x-0 bottom-0 z-40 grid border-t border-[var(--line)] bg-[rgba(10,10,11,.96)] pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }} aria-label="Main">
+          {nav.map((n) => {
+            const on = active === n.key;
+            return (
+              <a key={n.key} href={n.href} aria-current={on ? 'page' : undefined} className={`relative flex flex-col items-center gap-1 py-3 text-[11px] ${on ? 'text-cream' : 'text-muted'}`}>
+                {on && <span className="absolute inset-x-6 top-0 h-[2px] bg-gold" />}
+                <Icon name={n.icon} size={20} />
+                {n.label}
+              </a>
+            );
+          })}
+        </nav>
+
+        <AnimatePresence>
+          {toast && (
+            <motion.div role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="fixed bottom-24 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-[4px] border border-[var(--line-strong)] bg-surface px-5 py-3 text-[14px] md:bottom-6">
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </ToastProvider>
+  );
+}

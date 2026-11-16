@@ -1,56 +1,107 @@
 import { useState } from 'react';
-import { PageHead } from '../../components/ui';
+import { Avatar, Empty, PageHead } from '../../components/ui';
 import { RiseItem, Stagger } from '../../components/motion/Motion';
-import { ErrorNote, Field, Loading, post, useAct, useLoad } from '../kit';
-import { useInternal } from '../context';
 import { Select } from '../../components/Select';
+import { ErrorNote, Field, Loading, patch, post, useAct, useLoad, useToast } from '../kit';
+import { InviteForm, PersonRow } from './People';
+import { useAuth } from '../../lib/auth';
+import { ApiError } from '../../lib/api';
+import type { Invite, Person } from '../../lib/types';
 
-type Person = { userId: string; email: string; displayName: string; kind: string; roles: string[] };
+const ROLE_LABEL: Record<string, string> = { workspace_admin: 'Admin', team_member: 'Team member' };
 
-const ROLES = [['team_member', 'Team member'], ['project_manager', 'Project manager'], ['workspace_admin', 'Workspace administrator']];
+/** AURIC's own people: admins and team members, their access, and new invitations. */
+export default function TeamPage() {
+  const { session } = useAuth();
+  const { data, error, loading, reload } = useLoad<Person[]>('/workspace/team');
+  const { act } = useAct();
+  const toast = useToast();
+  const [role, setRole] = useState<'team_member' | 'workspace_admin'>('team_member');
+  const me = session?.user.id;
+  const admins = (data ?? []).filter((p) => p.role === 'workspace_admin');
+  const members = (data ?? []).filter((p) => p.role !== 'workspace_admin');
 
-/** AURIC's own people. Staff accounts are created here; access to each client is then given from the client page. */
-export default function Team() {
-  const { can } = useInternal();
-  const { data, error, loading, reload } = useLoad<Person[]>('/workspace/members');
-  const { act, busy } = useAct();
-  const [f, setF] = useState({ displayName: '', email: '', password: '', role: 'team_member' });
+  const resend = async (userId: string): Promise<Invite | null> => {
+    try {
+      const r = (await post(`/workspace/team/${userId}/invite`)) as Invite;
+      reload();
+      return r;
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : 'Could not make a new link.');
+      return null;
+    }
+  };
+
+  const group = (title: string, people: Person[]) => (
+    <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
+      <div className="mb-2 flex items-baseline justify-between"><h2 className="h3">{title}</h2><span className="lab">{people.length}</span></div>
+      {people.length === 0 ? <p className="copy !text-[14px]">Nobody yet.</p> : (
+        <ul>
+          {people.map((p) => (
+            <PersonRow
+              key={p.userId}
+              person={p}
+              isSelf={p.userId === me}
+              onResend={() => resend(p.userId)}
+              onActive={(active) => void act(() => patch(`/workspace/team/${p.userId}`, { active }), active ? `${p.name} can sign in again.` : `${p.name} is signed out and blocked.`, reload)}
+              extra={
+                p.userId !== me && (
+                  <span className="w-[150px]">
+                    <Select value={p.role ?? 'team_member'} onChange={(e) => void act(() => patch(`/workspace/team/${p.userId}`, { role: e.target.value }), `${p.name} is now ${ROLE_LABEL[e.target.value]?.toLowerCase()}.`, reload)} aria-label={`Role for ${p.name}`}>
+                      <option value="team_member">Team member</option>
+                      <option value="workspace_admin">Admin</option>
+                    </Select>
+                  </span>
+                )
+              }
+            />
+          ))}
+        </ul>
+      )}
+    </RiseItem>
+  );
 
   return (
     <>
-      <PageHead eyebrow="AURIC" title="Team" />
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="panel p-5 md:p-6">
-          <h2 className="h3 mb-4">Staff</h2>
-          {loading && !data ? <Loading /> : error && !data ? <ErrorNote message={error} retry={reload} /> : (
-            <Stagger className="grid gap-3 sm:grid-cols-2" step={0.05}>
-              {(data ?? []).map((p) => (
-                <RiseItem key={p.userId} className="flex items-center gap-3 rounded-[8px] border border-[var(--line)] bg-ink p-4">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold font-display text-[15px] font-bold text-[#141414]">
-                    {p.displayName.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[14.5px] font-medium">{p.displayName}</span>
-                    <span className="block truncate font-mono text-[10.5px] uppercase tracking-[0.08em] text-gold">{p.roles.map((r) => r.replace(/_/g, ' ')).join(', ') || 'no role'}</span>
-                  </span>
-                </RiseItem>
-              ))}
-            </Stagger>
-          )}
-        </section>
-        {can('manage_members:organization') && (
-          <section className="panel p-5 md:p-6">
-            <h2 className="h3 mb-4">Add a staff member</h2>
-            <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void act(() => post('/workspace/staff', { ...f, displayName: f.displayName.trim(), email: f.email.trim() }), 'Staff member added. Give them access to clients from each client page.', async () => { setF({ displayName: '', email: '', password: '', role: 'team_member' }); await reload(); }); }}>
-              <Field label="Name"><input className="field" required value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></Field>
-              <Field label="Email"><input className="field" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-              <Field label="Initial password" hint="At least 12 characters. Share it with them directly."><input className="field" type="text" autoComplete="off" minLength={12} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
-              <Field label="Role"><Select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
-              <button className="btn btn-gold self-start" disabled={busy}>Add staff member</button>
-            </form>
-          </section>
+      <PageHead eyebrow={`${data?.length ?? 0} at AURIC`} title="Team">
+        {data && (
+          <span className="flex -space-x-2">{data.slice(0, 8).map((p) => <Avatar key={p.userId} name={p.name} size={34} ring title={p.name} />)}</span>
         )}
-      </div>
+      </PageHead>
+      {loading && !data ? <Loading what="Loading the team" /> : error && !data ? <ErrorNote message={error} retry={reload} /> : (
+        <Stagger className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" step={0.08}>
+          <div className="flex flex-col gap-6">
+            {group('Team members', members)}
+            {group('Admins', admins)}
+          </div>
+          <RiseItem className="self-start rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
+            <h2 className="h3 mb-1">Invite to AURIC</h2>
+            <p className="copy mb-5 !text-[14px]">Team members see only the projects you assign them to. Admins see and manage everything.</p>
+            <InviteForm
+              cta="Create invitation"
+              onInvite={async (v) => {
+                try {
+                  const r = (await post('/workspace/team', { ...v, role })) as { invite: Invite };
+                  toast(`${v.name} invited.`);
+                  reload();
+                  return { invite: r.invite, name: v.name };
+                } catch (e) {
+                  toast(e instanceof ApiError ? e.message : 'Could not invite.');
+                  return null;
+                }
+              }}
+            >
+              <Field label="Role">
+                <Select value={role} onChange={(e) => setRole(e.target.value as typeof role)} aria-label="Role">
+                  <option value="team_member">Team member</option>
+                  <option value="workspace_admin">Admin</option>
+                </Select>
+              </Field>
+            </InviteForm>
+          </RiseItem>
+          {data?.length === 0 && <Empty>No team yet.</Empty>}
+        </Stagger>
+      )}
     </>
   );
 }

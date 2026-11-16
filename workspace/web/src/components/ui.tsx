@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, type ReactNode } from 'react';
 import { Scramble, TitleReveal } from './motion/Motion';
-import { CLIENT, PEOPLE, type DeliverableStatus, type ProjectStatus, type RequestStatus } from '../lib/data';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -59,6 +58,10 @@ const PATHS: Record<string, ReactNode> = {
   support: <path d="M10 17.5a7.5 7.5 0 100-15 7.5 7.5 0 000 15zM8 8a2 2 0 113 1.7c-.6.4-1 .8-1 1.5M10 14h.01" />,
   calendar: <path d="M3 5h14v12H3zM3 8.5h14M7 3v4M13 3v4" />,
   more: <path d="M5 10h.01M10 10h.01M15 10h.01" />,
+  edit: <path d="M13.5 3.5l3 3L7 16H4v-3zM11.5 5.5l3 3" />,
+  link: <path d="M8.5 11.5a3 3 0 004.2 0l3-3a3 3 0 00-4.2-4.2l-1 1M11.5 8.5a3 3 0 00-4.2 0l-3 3a3 3 0 004.2 4.2l1-1" />,
+  company: <path d="M3 17V5l6-2v14M9 7h8v10M5.5 7.5h1M5.5 10.5h1M5.5 13.5h1M12 10h2M12 13h2M2 17h16" />,
+  team: <path d="M7 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM2.5 16a4.5 4.5 0 019 0M13.5 9a2 2 0 100-4M14.5 12a3.5 3.5 0 013 4" />,
 };
 
 export function Icon({ name, size = 18, className = '' }: { name: keyof typeof PATHS | string; size?: number; className?: string }) {
@@ -71,26 +74,39 @@ export function Icon({ name, size = 18, className = '' }: { name: keyof typeof P
 
 /* ── People ────────────────────────────────────────────────────────────── */
 
-export function Avatar({ id, size = 28, ring = false }: { id: string; size?: number; ring?: boolean }) {
-  const p = PEOPLE[id];
-  const client = id === CLIENT.user.id;
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('') || '?';
+
+/** A person's initials in a gold (AURIC) or cream (client) disc. */
+export function Avatar({ name, size = 28, ring = false, client = false, title }: { name: string; size?: number; ring?: boolean; client?: boolean; title?: string }) {
   return (
     <span
-      title={p ? `${p.name}, ${p.role}` : id}
+      title={title ?? name}
       className={`grid shrink-0 place-items-center rounded-full font-display font-bold ${client ? 'bg-cream text-[#141414]' : 'bg-gold text-[#141414]'} ${ring ? 'border-2 border-bg' : ''}`}
       style={{ width: size, height: size, fontSize: Math.max(9, size * 0.34) }}
     >
-      {p?.initials ?? '?'}
+      {initialsOf(name)}
     </span>
   );
 }
 
-export function AvatarStack({ ids, size = 26 }: { ids: string[]; size?: number }) {
+export function AvatarStack({ names, size = 26, max = 5 }: { names: string[]; size?: number; max?: number }) {
+  const shown = names.slice(0, max);
   return (
-    <span className="flex -space-x-[7px]" aria-label={ids.map((i) => PEOPLE[i]?.name).join(', ')}>
-      {ids.map((i) => (
-        <Avatar key={i} id={i} size={size} ring />
+    <span className="flex -space-x-[7px]" aria-label={names.join(', ')}>
+      {shown.map((n, i) => (
+        <Avatar key={n + i} name={n} size={size} ring />
       ))}
+      {names.length > max && (
+        <span className="grid place-items-center rounded-full border-2 border-bg bg-surface font-mono text-muted" style={{ width: size, height: size, fontSize: Math.max(9, size * 0.34) }}>
+          +{names.length - max}
+        </span>
+      )}
     </span>
   );
 }
@@ -129,33 +145,6 @@ export function Ring({ value, size = 64 }: { value: number; size?: number }) {
 }
 
 /* ── Status tags: gold = moving, cream = needs you, green = done, muted = queued ── */
-
-const PROJECT_TAG: Record<ProjectStatus, [string, string]> = {
-  'on-track': ['On track', 'text-gold'],
-  'in-review': ['In your review', 'text-cream'],
-  waiting: ['Waiting on you', 'text-cream'],
-  complete: ['Complete', 'text-ok'],
-};
-const REQUEST_TAG: Record<RequestStatus, [string, string]> = {
-  submitted: ['Submitted', 'text-muted'],
-  'in-review': ['Being reviewed', 'text-muted'],
-  'in-progress': ['In progress', 'text-gold'],
-  'awaiting-you': ['Waiting on you', 'text-cream'],
-  done: ['Done', 'text-ok'],
-  declined: ['Declined', 'text-muted'],
-  cancelled: ['Cancelled', 'text-muted'],
-};
-const DELIVERABLE_TAG: Record<DeliverableStatus, [string, string]> = {
-  awaiting: ['Awaiting review', 'text-cream'],
-  approved: ['Approved', 'text-ok'],
-  changes: ['Changes requested', 'text-gold'],
-};
-
-export function Tag({ kind, status }: { kind: 'project'; status: ProjectStatus } | { kind: 'request'; status: RequestStatus } | { kind: 'deliverable'; status: DeliverableStatus }) {
-  const [label, color] =
-    kind === 'project' ? PROJECT_TAG[status] : kind === 'request' ? REQUEST_TAG[status] : DELIVERABLE_TAG[status];
-  return <span className={`tag ${color}`}>{label}</span>;
-}
 
 /* ── Layout helpers ────────────────────────────────────────────────────── */
 

@@ -1,5 +1,28 @@
 # AURIC Workspace: engineering report
 
+## v2 (branch `feat/workspace-v2`): simplified scope
+
+The product was re-scoped to an internal management system plus a client portal. See [SCOPE.md](SCOPE.md) for
+what changed, the data model, the permission matrix and the Core conflicts. Sections A–G below describe v1 and
+are kept for history; where they mention requests, deliverables, tasks, phases, conversations or private notes
+as tables, those were removed in v2.
+
+- **Data:** companies (Core organizations plus a registry row), projects (status, progress %, dates, description,
+  overview), team assignments with a responsibility, milestones, updates (internal or shared with the client),
+  invitations. Migrations `20260116100000_workspace_v2_scope` and `20260116110000_workspace_v2_staff_out_of_client_orgs`.
+- **Roles:** `workspace_admin`, `team_member` (sees only assigned projects; may post updates there),
+  `client_user` (own company only, read-only, shared updates only).
+- **Tests:** 24 pass (`npm test` in `backend`): 5 role checks, 8 database isolation checks, 11 HTTP workflow tests.
+  Backend typecheck and lint clean; web typecheck, lint (warnings only) and build clean.
+- **Verified in the browser on the local servers:** admin overview with live counts; set progress; post a
+  client-visible update; create a project, assign a team member, add a milestone; invite a client user, activate
+  from the link and land in their portal; the client sees the shared update but not the internal one and only their
+  company's projects (admin and write endpoints answer 403 for their token); a team member sees only their assigned
+  project, read-only, with 403 on every admin action; deactivate a team member (login refused with
+  `identity.account_not_active`) and reactivate.
+
+## v1
+
 Branch `feat/workspace` in `E:\Clients\Project 404`. Everything is under `workspace/`; the AURIC Core, Mizan
 and Atlas sources, and the repository's root files, are unchanged (`git diff e00053a feat/workspace` touches
 only `workspace/`: 97 files, about 13.8k lines added). Nothing has been pushed or deployed.

@@ -241,7 +241,12 @@ export class PeopleService {
   private async memberCounts(orgIds: string[]) {
     if (!orgIds.length) return new Map<string, number>();
     const r = await sql<{ organization_id: string; n: string }>`
-      select organization_id, count(*) as n from organization_members where organization_id = any(${orgIds}) group by organization_id`.execute(systemDb());
+      select m.organization_id, count(*) as n
+        from organization_members m
+       where m.organization_id = any(${orgIds})
+         and exists (select 1 from user_roles ur join roles r on r.id = ur.role_id
+                      where ur.user_id = m.user_id and ur.organization_id = m.organization_id and r.key = 'client_user')
+       group by m.organization_id`.execute(systemDb());
     return new Map(r.rows.map((x) => [x.organization_id, Number(x.n)]));
   }
 }

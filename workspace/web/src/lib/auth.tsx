@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ApiError, login as apiLogin, logout as apiLogout, onSessionChange, readSession, writeSession, type Membership, type Session } from './api';
-import { resetRegistries } from './data';
 
 type AuthState = {
   session: Session | null;
@@ -43,7 +42,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    resetRegistries();
     setChoices(null);
     window.location.hash = '#/'; // the next person to sign in starts at home, not on the last person's page
     await apiLogout();

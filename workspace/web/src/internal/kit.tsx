@@ -98,13 +98,29 @@ export function shortDate(v?: string | null) {
 export const label = (s: string) => s.replace(/[_-]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 export function StatusPill({ value }: { value: string }) {
-  const tone =
-    ['done', 'approved', 'complete', 'active', 'published'].includes(value)
-      ? 'text-ok'
-      : ['awaiting', 'in_review', 'in-review', 'pending', 'awaiting_client', 'draft', 'paused'].includes(value)
+  const tone = ['completed', 'active', 'approved', 'done'].includes(value)
+    ? 'text-ok'
+    : ['in_progress'].includes(value)
+      ? 'text-gold'
+      : ['on_hold', 'pending', 'paused'].includes(value)
         ? 'text-cream'
-        : ['in_progress', 'in-progress', 'on-track', 'changes'].includes(value)
-          ? 'text-gold'
-          : 'text-muted';
+        : 'text-muted';
   return <span className={`tag ${tone}`}>{label(value)}</span>;
 }
+
+/** Copy text; falls back to selecting nothing if the browser refuses (the caller shows the text anyway). */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const STATUS_OPTIONS = [
+  ['planning', 'Planning'],
+  ['in_progress', 'In progress'],
+  ['on_hold', 'On hold'],
+  ['completed', 'Completed'],
+] as const;

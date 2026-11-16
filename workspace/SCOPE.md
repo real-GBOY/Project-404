@@ -69,6 +69,11 @@ A restrictive policy keeps internal updates away from client sessions.
    through `IdentityService.logoutAll`. Login then refuses the account (Core's own check).
 4. **Seeded roles are additive in Core.** The app seed also retires the v1 roles (moving their holders to the v2 roles)
    and removes permissions no longer used.
+5. **v1 put staff inside client organizations.** Left there, Core tenant isolation (and `workspace_is_staff`) would let
+   a team member read every project and internal update of that company, not just their assignments. Migration
+   `20260116110000_workspace_v2_staff_out_of_client_orgs` removes AURIC staff's memberships and roles from client
+   organizations; v2 never adds them (companies are created with no members, and an email that already has an
+   account cannot be invited again).
 
 ## 5. Roadmap
 

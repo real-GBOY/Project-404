@@ -1,11 +1,9 @@
 import { createContext, useContext } from 'react';
-import type { Ctx } from './kit';
+import type { Ctx } from '../lib/types';
 
 export type Internal = {
   ctx: Ctx;
   can: (key: string) => boolean;
-  /** Move into another workspace (a client's, or back to AURIC), then go to `hash`. */
-  enter: (organizationId: string, hash?: string) => Promise<void>;
 };
 
 export const InternalContext = createContext<Internal | null>(null);

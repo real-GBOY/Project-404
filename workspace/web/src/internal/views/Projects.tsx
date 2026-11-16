@@ -1,0 +1,310 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
+import { Select } from '../../components/Select';
+import { RiseItem, Scramble, Stagger, TitleReveal } from '../../components/motion/Motion';
+import { KeyFacts, MilestoneLine, ProgressSun, ProjectCard, TeamList, UpdateList, isStarted } from '../../components/project/ProjectParts';
+import { ErrorNote, Field, Loading, STATUS_OPTIONS, del, patch, post, useAct, useLoad } from '../kit';
+import { useInternal } from '../context';
+import type { Company, Person, ProjectDetail, ProjectStatus, ProjectSummary } from '../../lib/types';
+
+const KINDS = ['website', 'app', 'system', 'design', 'video', 'content', 'strategy', 'other'] as const;
+const FILTERS: [ProjectStatus | 'all', string][] = [['all', 'All'], ...STATUS_OPTIONS.map(([v, l]) => [v, l] as [ProjectStatus, string])];
+
+// ── List ────────────────────────────────────────────────────────────────────
+
+export function ProjectList() {
+  const { ctx, can } = useInternal();
+  const admin = ctx.role === 'admin';
+  const { data, error, loading, reload } = useLoad<ProjectSummary[]>('/workspace/projects');
+  const [filter, setFilter] = useState<ProjectStatus | 'all'>('all');
+  const [creating, setCreating] = useState(false);
+  const shown = useMemo(() => (data ?? []).filter((p) => filter === 'all' || p.status === filter), [data, filter]);
+
+  return (
+    <>
+      <PageHead eyebrow={admin ? `${data?.length ?? 0} across every company` : `${data?.length ?? 0} assigned to you`} title={admin ? 'Projects' : 'My projects'}>
+        {can('create:project') && (
+          <button className="btn btn-gold" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New project</button>
+        )}
+      </PageHead>
+      {data && data.length > 0 && (
+        <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto" role="group" aria-label="Filter by status">
+          {FILTERS.map(([v, l]) => {
+            const n = v === 'all' ? data.length : data.filter((p) => p.status === v).length;
+            return <button key={v} className="chip" aria-pressed={filter === v} onClick={() => setFilter(v)}>{l} · {n}</button>;
+          })}
+        </div>
+      )}
+      {loading && !data ? <Loading what="Loading projects" /> : error && !data ? <ErrorNote message={error} retry={reload} /> : !shown.length ? (
+        <Empty>{data?.length ? 'Nothing with this status.' : admin ? 'No projects yet. Create the first one.' : 'You are not assigned to a project yet. An admin will add you.'}</Empty>
+      ) : (
+        <Stagger key={filter} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map((p) => <ProjectCard key={p.id} p={p} href={`#/projects/${p.id}`} showCompany />)}
+        </Stagger>
+      )}
+      {creating && <NewProject onClose={() => setCreating(false)} />}
+    </>
+  );
+}
+
+function NewProject({ onClose }: { onClose: () => void }) {
+  const companies = useLoad<Company[]>('/workspace/companies');
+  const { act, busy } = useAct();
+  const [f, setF] = useState({ companyId: '', name: '', description: '', kind: 'website', status: 'planning', startOn: '', dueOn: '' });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
+
+  useEffect(() => {
+    const first = companies.data?.find((c) => c.status === 'active');
+    if (first && !f.companyId) setF((p) => ({ ...p, companyId: first.id }));
+  }, [companies.data, f.companyId]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let id = '';
+    const ok = await act(
+      async () => {
+        const r = (await post('/workspace/projects', { ...f, startOn: f.startOn || null, dueOn: f.dueOn || null })) as { id: string };
+        id = r.id;
+      },
+      'Project created.',
+    );
+    if (ok) window.location.hash = `#/projects/${id}`;
+  };
+
+  return (
+    <Sheet open onClose={onClose} label="New project">
+      <SheetHead eyebrow="Projects" title="New project" onClose={onClose} />
+      {companies.data && companies.data.length === 0 ? (
+        <div className="p-6"><Empty>Create a company first, then its projects.</Empty><a className="btn btn-gold mt-4" href="#/companies">Go to companies</a></div>
+      ) : (
+        <form onSubmit={submit} className="flex flex-col gap-5 p-6">
+          <Field label="Company">
+            <Select value={f.companyId} onChange={set('companyId')} aria-label="Company" required placeholder="Choose a company">
+              {(companies.data ?? []).filter((c) => c.status !== 'archived').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Name"><input className="field" value={f.name} onChange={set('name')} required maxLength={200} /></Field>
+          <Field label="Short description" hint="One or two lines the client sees on the project card.">
+            <textarea className="field min-h-[84px]" value={f.description} onChange={set('description')} maxLength={2000} />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Kind">
+              <Select value={f.kind} onChange={set('kind')} aria-label="Kind">{KINDS.map((k) => <option key={k} value={k}>{k[0]!.toUpperCase() + k.slice(1)}</option>)}</Select>
+            </Field>
+            <Field label="Status">
+              <Select value={f.status} onChange={set('status')} aria-label="Status">{STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+            </Field>
+            <Field label="Start date"><input type="date" className="field" value={f.startOn} onChange={set('startOn')} /></Field>
+            <Field label="Expected completion"><input type="date" className="field" value={f.dueOn} onChange={set('dueOn')} min={f.startOn || undefined} /></Field>
+          </div>
+          <button className="btn btn-gold self-start" disabled={busy || !f.companyId || !f.name.trim()}>Create project</button>
+        </form>
+      )}
+    </Sheet>
+  );
+}
+
+// ── Detail ──────────────────────────────────────────────────────────────────
+
+export function ProjectPage({ id }: { id: string }) {
+  const { can } = useInternal();
+  const { data: p, error, loading, reload } = useLoad<ProjectDetail>(`/workspace/projects/${id}`);
+  const { act, busy } = useAct();
+  const [editing, setEditing] = useState(false);
+  const canEdit = can('update:project');
+  const canTeam = can('manage_team:project');
+
+  if (loading && !p) return <Loading what="Loading project" />;
+  if (error || !p) return <ErrorNote message={error ?? 'Project not found.'} retry={reload} />;
+
+  const quick = (body: Record<string, unknown>, ok: string) => act(() => patch(`/workspace/projects/${p.id}`, body), ok, reload);
+
+  return (
+    <>
+      <a href="#/projects" className="lab mb-5 inline-flex items-center gap-2 hover:!text-gold"><Icon name="back" size={14} /> Projects</a>
+      <section className="mb-8 grid items-center gap-8 lg:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="mx-auto"><ProgressSun progress={p.progressPct} started={isStarted(p)} size={210} /></div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Scramble text={`${p.companyName ?? 'Company'} · ${p.kind}`} className="lab !text-gold" />
+          <TitleReveal className="h1" lines={[<>{p.name}<span className="text-gold">.</span></>]} />
+          {p.description && <p className="copy max-w-[60ch]">{p.description}</p>}
+          <KeyFacts p={p} />
+          {canEdit && (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="w-[190px]">
+                <Select value={p.status} onChange={(e) => void quick({ status: e.target.value }, 'Status updated.')} aria-label="Status" disabled={busy}>
+                  {STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </Select>
+              </div>
+              <ProgressSlider value={p.progressPct} onCommit={(v) => void quick({ progressPct: v }, `Progress set to ${v}%.`)} disabled={busy} />
+              <button className="btn btn-line" onClick={() => setEditing(true)}><Icon name="edit" size={15} /> Edit details</button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <Stagger className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]" step={0.08}>
+        <div className="flex flex-col gap-6">
+          <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
+            <h2 className="h3 mb-3">Overview</h2>
+            {p.overview ? <p className="whitespace-pre-wrap text-[15px] leading-[1.65] text-copy">{p.overview}</p> : <p className="copy !text-[14px]">No overview yet.{canEdit && ' Add one under Edit details.'}</p>}
+          </RiseItem>
+          <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
+            <h2 className="h3 mb-4">Updates</h2>
+            {can('create:update') && <PostUpdate projectId={p.id} canPublish={can('publish:update')} onPosted={reload} />}
+            <UpdateList updates={p.updates} showVisibility />
+          </RiseItem>
+        </div>
+        <div className="flex flex-col gap-6">
+          <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
+            <h2 className="h3 mb-4">Team</h2>
+            <TeamList team={p.team} onRemove={canTeam ? (uid) => void act(() => del(`/workspace/projects/${p.id}/team/${uid}`), 'Removed from the project.', reload) : undefined} />
+            {canTeam && <AssignForm projectId={p.id} taken={p.team.map((t) => t.userId)} onDone={reload} />}
+          </RiseItem>
+          <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
+            <h2 className="h3 mb-4">Milestones</h2>
+            <MilestoneLine
+              milestones={p.milestones}
+              onToggle={canEdit ? (m) => void act(() => patch(`/workspace/projects/milestones/${m.id}`, { done: !m.completedAt }), m.completedAt ? 'Milestone reopened.' : 'Milestone done.', reload) : undefined}
+              onRemove={canEdit ? (m) => void act(() => del(`/workspace/projects/milestones/${m.id}`), 'Milestone deleted.', reload) : undefined}
+            />
+            {canEdit && <MilestoneForm projectId={p.id} onDone={reload} />}
+          </RiseItem>
+        </div>
+      </Stagger>
+      {editing && <EditProject p={p} onClose={() => setEditing(false)} onSaved={reload} />}
+    </>
+  );
+}
+
+function ProgressSlider({ value, onCommit, disabled }: { value: number; onCommit: (v: number) => void; disabled: boolean }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const commit = () => v !== value && onCommit(v);
+  return (
+    <label className="flex min-w-[220px] flex-1 items-center gap-3 rounded-[4px] border border-[var(--line-strong)] px-3 py-2">
+      <span className="lab !text-[10px]">Progress</span>
+      <input type="range" min={0} max={100} step={5} value={v} disabled={disabled} onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} className="flex-1 accent-[var(--gold)]" aria-label="Progress" />
+      <span className="w-10 text-right font-display text-[15px] font-bold text-gold">{v}%</span>
+    </label>
+  );
+}
+
+function EditProject({ p, onClose, onSaved }: { p: ProjectDetail; onClose: () => void; onSaved: () => void }) {
+  const { act, busy } = useAct();
+  const [f, setF] = useState({ name: p.name, description: p.description ?? '', overview: p.overview ?? '', kind: p.kind, startOn: p.startOn?.slice(0, 10) ?? '', dueOn: p.dueOn?.slice(0, 10) ?? '' });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await act(() => patch(`/workspace/projects/${p.id}`, { ...f, startOn: f.startOn || null, dueOn: f.dueOn || null }), 'Project saved.', onSaved);
+    if (ok) onClose();
+  };
+  return (
+    <Sheet open onClose={onClose} label="Edit project" wide>
+      <SheetHead eyebrow={p.companyName ?? 'Project'} title="Edit details" onClose={onClose} />
+      <form onSubmit={submit} className="flex flex-col gap-5 p-6">
+        <Field label="Name"><input className="field" value={f.name} onChange={set('name')} required maxLength={200} /></Field>
+        <Field label="Short description"><textarea className="field min-h-[72px]" value={f.description} onChange={set('description')} maxLength={2000} /></Field>
+        <Field label="Overview" hint="Scope, goals and what's included. The client sees this."><textarea className="field min-h-[180px]" value={f.overview} onChange={set('overview')} maxLength={10000} /></Field>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Kind"><Select value={f.kind} onChange={set('kind')} aria-label="Kind">{KINDS.map((k) => <option key={k} value={k}>{k[0]!.toUpperCase() + k.slice(1)}</option>)}</Select></Field>
+          <Field label="Start date"><input type="date" className="field" value={f.startOn} onChange={set('startOn')} /></Field>
+          <Field label="Expected completion"><input type="date" className="field" value={f.dueOn} onChange={set('dueOn')} min={f.startOn || undefined} /></Field>
+        </div>
+        <button className="btn btn-gold self-start" disabled={busy}>Save</button>
+      </form>
+    </Sheet>
+  );
+}
+
+function AssignForm({ projectId, taken, onDone }: { projectId: string; taken: string[]; onDone: () => void }) {
+  const staff = useLoad<Person[]>('/workspace/team');
+  const { act, busy } = useAct();
+  const [userId, setUserId] = useState('');
+  const [resp, setResp] = useState('');
+  const options = (staff.data ?? []).filter((s) => s.status !== 'disabled' && !taken.includes(s.userId));
+  if (staff.data && !options.length) return <p className="mt-4 text-[13px] text-muted">Everyone on the team is already here. <a className="text-gold" href="#/team">Invite someone</a>.</p>;
+  return (
+    <form
+      className="mt-4 grid gap-2 border-t border-[var(--line)] pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act(() => post(`/workspace/projects/${projectId}/team`, { userId, responsibility: resp }), 'Added to the project.', () => {
+          setUserId('');
+          setResp('');
+          onDone();
+        });
+      }}
+    >
+      <Select value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="Team member" aria-label="Team member">
+        {options.map((s) => <option key={s.userId} value={s.userId}>{s.name}</option>)}
+      </Select>
+      <input className="field" value={resp} onChange={(e) => setResp(e.target.value)} placeholder="Responsibility, e.g. Design lead" maxLength={120} aria-label="Responsibility" />
+      <button className="btn btn-gold" disabled={busy || !userId || !resp.trim()}>Assign</button>
+    </form>
+  );
+}
+
+function MilestoneForm({ projectId, onDone }: { projectId: string; onDone: () => void }) {
+  const { act, busy } = useAct();
+  const [title, setTitle] = useState('');
+  const [dueOn, setDueOn] = useState('');
+  return (
+    <form
+      className="mt-4 grid gap-2 border-t border-[var(--line)] pt-4 sm:grid-cols-[minmax(0,1fr)_170px_auto]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act(() => post(`/workspace/projects/${projectId}/milestones`, { title, dueOn }), 'Milestone added.', () => {
+          setTitle('');
+          setDueOn('');
+          onDone();
+        });
+      }}
+    >
+      <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New milestone" maxLength={200} aria-label="Milestone title" />
+      <input type="date" className="field" value={dueOn} onChange={(e) => setDueOn(e.target.value)} aria-label="Due date" />
+      <button className="btn btn-line" disabled={busy || !title.trim() || !dueOn}>Add</button>
+    </form>
+  );
+}
+
+function PostUpdate({ projectId, canPublish, onPosted }: { projectId: string; canPublish: boolean; onPosted: () => void }) {
+  const { act, busy } = useAct();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [visible, setVisible] = useState(false);
+  if (!open) return <button className="btn btn-line mb-4" onClick={() => setOpen(true)}><Icon name="plus" size={15} /> Post an update</button>;
+  return (
+    <form
+      className="mb-5 flex flex-col gap-3 rounded-[8px] border border-[var(--line-strong)] bg-ink p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act(() => post(`/workspace/projects/${projectId}/updates`, { title, body, visibleToClient: canPublish && visible }), visible ? 'Update shared with the client.' : 'Internal update posted.', () => {
+          setTitle('');
+          setBody('');
+          setVisible(false);
+          setOpen(false);
+          onPosted();
+        });
+      }}
+    >
+      <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" maxLength={200} aria-label="Update title" autoFocus />
+      <textarea className="field min-h-[110px]" value={body} onChange={(e) => setBody(e.target.value)} placeholder="What happened, what's next" maxLength={10000} aria-label="Update text" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {canPublish ? (
+          <label className="flex cursor-pointer items-center gap-3 text-[14px]">
+            <button type="button" role="switch" aria-checked={visible} onClick={() => setVisible((v) => !v)} className={`relative h-6 w-11 rounded-full border transition-colors ${visible ? 'border-gold bg-gold' : 'border-[var(--line-strong)]'}`}>
+              <span className={`absolute top-[3px] h-4 w-4 rounded-full transition-all ${visible ? 'left-[22px] bg-[#141414]' : 'left-[3px] bg-cream'}`} />
+            </button>
+            {visible ? <span className="text-gold">Client sees this</span> : <span className="text-muted">Internal only</span>}
+          </label>
+        ) : <span className="text-[13px] text-muted">Internal only</span>}
+        <span className="flex gap-2">
+          <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+          <button className="btn btn-gold" disabled={busy || !title.trim() || !body.trim()}>Post</button>
+        </span>
+      </div>
+    </form>
+  );
+}
