@@ -1,0 +1,40 @@
+// app/workspace — companies and invitations. Rows belong to the internal AURIC organization only (enforced by a
+// trigger); client sessions can never read them.
+
+model workspace_companies {
+  id                      String   @id
+  /// The AURIC organization id (tenant of this row).
+  organization_id         String
+  /// The company's own Core organization (holds its users and projects).
+  client_organization_id  String
+  name                    String
+  /// @kyselyType('active' | 'paused' | 'archived')
+  status                  String   @default("active")
+  website                 String   @default("")
+  contact_email           String   @default("")
+  phone                   String   @default("")
+  /// Private to AURIC.
+  notes                   String   @default("")
+  account_manager_id      String?
+  created_by              String
+  created_at              DateTime @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model workspace_invitations {
+  id                      String    @id
+  organization_id         String
+  user_id                 String
+  /// The organization the person joins: AURIC for staff, the company's org for client users.
+  target_organization_id  String
+  /// @kyselyType('workspace_admin' | 'team_member' | 'client_user')
+  role_key                String
+  email                   String
+  /// SHA-256 of the token in the link; the token itself is never stored.
+  token_hash              String
+  expires_at              DateTime  @db.Timestamptz(6)
+  accepted_at             DateTime? @db.Timestamptz(6)
+  revoked_at              DateTime? @db.Timestamptz(6)
+  created_by              String
+  created_at              DateTime  @default(now()) @db.Timestamptz(6)
+}

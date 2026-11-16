@@ -1,8 +1,7 @@
+import { sql } from "kysely";
 import { requireOrganizationId } from "@core/kernel/tenant.js";
 import type { Principal } from "@core/http/principal.js";
-import { Forbidden } from "@core/kernel/errors.js";
-import { workspaceDb } from "../db/executor.js";
-import { workspaceId } from "./ids.js";
+import { getDb } from "@core/kernel/db/db.js";
 
 /** Convert a snake_case row from Kysely into the camelCase JSON the API returns. */
 export function camel<T extends Record<string, unknown>>(row: T): Record<string, unknown> {
@@ -17,37 +16,15 @@ export const camelAll = <T extends Record<string, unknown>>(rows: T[]) => rows.m
 
 export const currentOrg = (): string => requireOrganizationId();
 
+/**
+ * Core's system connection (RLS bypassed), for lookups of Core tables (users, organizations, memberships) whose
+ * rows the caller is already entitled to by an earlier RLS-filtered query or by an admin-only endpoint. Using the
+ * pool directly (not the ambient transaction) keeps these reads off the caller's tenant-scoped transaction.
+ */
+export const systemDb = () => getDb("system");
+
 /** True when the caller holds `action:resource`. Domain code decides on permissions, never on role keys. */
-export const can = (p: Principal, key: string): boolean => p.permissions.includes(key);
-
-export function requireCan(p: Principal, key: string, message = "You do not have access to this."): void {
-  if (!can(p, key)) throw Forbidden("workspace.forbidden", message);
-}
-
-/** Staff (AURIC) see internal detail; clients never do. Expressed as a permission, not a role. */
-export const isStaff = (p: Principal): boolean => can(p, "update:request");
-
-/** Append to the project activity feed on the caller's transaction. */
-export async function recordActivity(input: {
-  projectId: string;
-  actorId: string;
-  kind: string;
-  text: string;
-  clientVisible?: boolean;
-}): Promise<void> {
-  await workspaceDb()
-    .insertInto("workspace_activity")
-    .values({
-      id: workspaceId("wac"),
-      organization_id: currentOrg(),
-      project_id: input.projectId,
-      actor_id: input.actorId,
-      kind: input.kind,
-      text: input.text,
-      client_visible: input.clientVisible ?? true,
-    })
-    .execute();
-}
+export const can = (p: Principal, key: string): boolean => p.permissions.includes(key) || p.permissions.includes("*:*");
 
 export const slugify = (s: string): string =>
   s
@@ -56,3 +33,23 @@ export const slugify = (s: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60) || "item";
+
+export interface PersonName {
+  id: string;
+  name: string;
+  email: string;
+  status: string;
+}
+
+/**
+ * Names for user ids the caller is already allowed to see referenced (team members on a visible project, authors of
+ * visible updates). Core's users table is not tenant-scoped data, so this reads it on the system connection, and
+ * only ever for ids that came out of a row-level-security-filtered query.
+ */
+export async function namesFor(ids: (string | null | undefined)[]): Promise<Map<string, PersonName>> {
+  const unique = [...new Set(ids.filter((x): x is string => !!x))];
+  if (!unique.length) return new Map();
+  const r = await sql<{ id: string; display_name: string | null; email: string; status: string }>`
+    select id, display_name, email, status from users where id = any(${unique})`.execute(systemDb());
+  return new Map(r.rows.map((u) => [u.id, { id: u.id, name: u.display_name || u.email, email: u.email, status: u.status }]));
+}

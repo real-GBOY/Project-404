@@ -1,9 +1,9 @@
-// app/workspace — projects, team, phases, milestones, tasks. Product domain (not Core).
+// app/workspace — projects, project team, milestones, updates. Product domain (not Core).
 //
-// Tenancy: every table here belongs to a CLIENT organization (organization_id = the client's org).
-// The authoritative DDL (composite keys, composite FKs, CHECKs, triggers, RLS) is in
-// prisma/migrations/20260115120000_workspace_core_domain; these models mirror the columns for the
-// Prisma -> Kysely type generator only.
+// Tenancy: these rows belong to the CLIENT company's organization (organization_id = the company's Core org).
+// AURIC admins and assigned team members reach them through RLS policies (see migration
+// 20260116100000_workspace_v2_scope); client users through tenant isolation. These models only mirror the
+// columns for the Prisma -> Kysely type generator; the authoritative DDL is in the migrations.
 
 model workspace_projects {
   id               String    @id
@@ -12,23 +12,18 @@ model workspace_projects {
   slug             String
   /// @kyselyType('video' | 'design' | 'content' | 'website' | 'app' | 'system' | 'strategy' | 'other')
   kind             String    @default("other")
-  summary          String    @default("")
-  /// Short bullet list shown on the project overview (JSON array of strings).
-  objectives       Json      @default("[]")
-  /// @kyselyType('on-track' | 'in-review' | 'waiting' | 'complete')
-  status           String    @default("on-track")
-  /// Staff override of the computed (tasks-done) progress; NULL = computed.
-  manual_progress_pct Int?
+  description      String    @default("")
+  overview         String    @default("")
+  /// @kyselyType('planning' | 'in_progress' | 'on_hold' | 'completed')
+  status           String    @default("planning")
+  /// 0-100, set by an admin.
+  progress_pct     Int       @default(0)
   start_on         DateTime? @db.Date
   due_on           DateTime? @db.Date
-  /// The AURIC project owner (a staff user).
-  owner_user_id    String
-  /// AURIC-wide mission number (MISSION 004), assigned by a trigger on insert.
+  /// AURIC-wide mission number, assigned by a trigger on insert.
   mission_no       Int?
-  /// The day the contract was signed: the sun's core lights from this date.
-  contract_signed_on DateTime? @db.Date
-  /// Core services bought (JSON array of 'media' | 'pr' | 'ai' | 'software' | 'design' | 'strategy' | 'content'); their rays are drawn longer.
-  core_services    Json      @default("[]")
+  /// Optional project lead (an AURIC staff user).
+  lead_user_id     String?
   created_by       String
   created_at       DateTime  @default(now()) @db.Timestamptz(6)
   updated_at       DateTime  @default(now()) @db.Timestamptz(6)
@@ -39,58 +34,33 @@ model workspace_project_members {
   organization_id  String
   project_id       String
   user_id          String
-  /// Display label, e.g. "Account manager", "Lead editor", "Marketing Director".
-  member_role      String
-  /// @kyselyType('staff' | 'client')
-  kind             String
+  /// What this person does on the project, e.g. "Lead developer", "Video editor".
+  responsibility   String
   added_by         String
   created_at       DateTime @default(now()) @db.Timestamptz(6)
-}
-
-model workspace_phases {
-  id               String    @id
-  organization_id  String
-  project_id       String
-  name             String
-  position         Int
-  /// @kyselyType('done' | 'active' | 'next')
-  status           String    @default("next")
-  starts_on        DateTime? @db.Date
-  ends_on          DateTime? @db.Date
-  created_at       DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
 }
 
 model workspace_milestones {
   id               String    @id
   organization_id  String
   project_id       String
-  phase_id         String?
   title            String
   due_on           DateTime  @db.Date
   completed_at     DateTime? @db.Timestamptz(6)
-  /// Which of the sun's twelve rays this milestone is (1-3 Dawn, 4-6 Rise, 7-9 Noon, 10-12 Radiate).
-  ray              Int?      @db.SmallInt
-  /// @kyselyType('media' | 'pr' | 'ai' | 'software' | 'design' | 'strategy' | 'content' | null)
-  service          String?
-  /// The deliverable whose approval lights this ray.
-  deliverable_id   String?
   created_at       DateTime  @default(now()) @db.Timestamptz(6)
   updated_at       DateTime  @default(now()) @db.Timestamptz(6)
 }
 
-model workspace_tasks {
+model workspace_updates {
   id               String    @id
   organization_id  String
   project_id       String
-  phase_id         String?
   title            String
-  owner_user_id    String?
-  due_on           DateTime? @db.Date
-  completed_at     DateTime? @db.Timestamptz(6)
-  /// false = internal-only: hidden from client sessions by a restrictive RLS policy, not just by the API.
-  client_visible   Boolean   @default(true)
-  created_by       String
+  body             String
+  author_id        String
+  /// NULL = internal (staff only, restrictive RLS); set = visible to the client.
+  published_at     DateTime? @db.Timestamptz(6)
+  published_by     String?
   created_at       DateTime  @default(now()) @db.Timestamptz(6)
   updated_at       DateTime  @default(now()) @db.Timestamptz(6)
 }
