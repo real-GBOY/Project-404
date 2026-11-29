@@ -3,7 +3,9 @@ import { z } from "zod";
 import type { AuricConfig } from "@core/kernel/config.js";
 import { Forbidden, Unauthenticated } from "@core/kernel/errors.js";
 import { moduleLogger } from "@core/kernel/logging/logger.js";
-import { CONFIG, JWT_SERVICE } from "@core/kernel/tokens.js";
+import { CONFIG, JWT_SERVICE, ORGANIZATION_PROVIDER, USER_PROVIDER } from "@core/kernel/tokens.js";
+import type { IOrganizationProvider, IUserProvider } from "@core/contracts/index.js";
+import { withContext } from "@core/kernel/logging/context.js";
 import { permissionMatches } from "@core/rbac/domain/permission.js";
 import { IdentityService } from "@core/identity/application/identity-service.js";
 import type { JwtService } from "@core/identity/infrastructure/jwt-service.js";
@@ -49,6 +51,8 @@ export class SessionService {
     private readonly limiter: RateLimiter,
     @Inject(JWT_SERVICE) private readonly jwt: JwtService,
     @Inject(CONFIG) private readonly config: AuricConfig,
+    @Inject(USER_PROVIDER) private readonly users: IUserProvider,
+    @Inject(ORGANIZATION_PROVIDER) private readonly orgs: IOrganizationProvider,
   ) {}
 
   get refreshMaxAge(): number {
@@ -97,9 +101,19 @@ export class SessionService {
       await this.identity.logout(tokens.refreshToken).catch(() => undefined);
       throw Forbidden("mfm.auth.no_access", "You no longer have access to this MFM workspace.");
     }
+    // Include who and where, so a page reload (which resumes through this endpoint) can show them.
+    const user = await withContext({ userId: claims.sub }, () => this.users.getUser(claims.sub));
+    const memberships = await withContext({ userId: claims.sub }, () => this.orgs.membershipsForUser(claims.sub));
     return {
       refreshToken: tokens.refreshToken,
-      session: { accessToken: tokens.accessToken, expiresIn: this.config.accessTokenTtl, organizationId: claims.org, permissions: claims.perms },
+      session: {
+        accessToken: tokens.accessToken,
+        expiresIn: this.config.accessTokenTtl,
+        organizationId: claims.org,
+        permissions: claims.perms,
+        ...(user ? { user: { id: user.id, email: user.email, displayName: user.displayName ?? null, locale: user.locale ?? null } } : {}),
+        organizations: memberships.map((o) => ({ organizationId: o.organizationId, name: o.name, slug: o.slug })),
+      },
     };
   }
 

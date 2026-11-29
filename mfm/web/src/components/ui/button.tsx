@@ -36,7 +36,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { className, variant, size, asChild = false, loading = false, children, disabled, type, ...props },
   ref,
 ) {
-  const Comp = asChild ? Slot : "button";
+  if (asChild) {
+    // Slot needs exactly one child element (the link it wraps); no spinner slot.
+    return (
+      <Slot ref={ref} className={cn(button({ variant, size }), className)} {...props}>
+        {children}
+      </Slot>
+    );
+  }
+  const Comp = "button";
   return (
     <Comp ref={ref} type={asChild ? undefined : (type ?? "button")} className={cn(button({ variant, size }), className)} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
       {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
