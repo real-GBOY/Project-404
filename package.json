@@ -2,7 +2,7 @@
   "name": "@auric/core",
   "version": "0.1.0",
   "private": true,
-  "description": "AURIC Core â€” thin, versioned cross-cutting foundation reused across client projects.",
+  "description": "AURIC Core \u00e2\u20ac\u201d thin, versioned cross-cutting foundation reused across client projects.",
   "type": "module",
   "engines": {
     "node": "^22.12.0 || >=24.0.0"
