@@ -167,11 +167,10 @@ MFM_SCHEDULER_INTERVAL_MS=60000 npm run dev   # also publish scheduled content e
 AURIC_TEST_DATABASE_URL=postgres://…/mfm_test npm test   # the schema in that DB is dropped and rebuilt
 ```
 
-## Not yet verified
+## Cloudflare (Phase 6)
 
-- `SET LOCAL` through **real** Hyperdrive pooling (local Hyperdrive is a direct connection).
-- A full Core boot inside a Worker, with its CPU per request.
-- Cron Triggers, Queues and Rate Limiting bindings.
-- The WASM argon2 option.
+Built: `mfm/edge/`, a NestJS HTTP adapter for Workers plus a build that swaps four Node-only Core modules in a staging copy. Core's source is not edited. One Worker serves the dashboard and `/api/*`, and a cron publishes scheduled content and delivers the outbox. It was verified in `wrangler dev --local` (workerd) against the local database. See **`docs/deploy.md`** for the build, what was checked, the account steps, and the open questions:
 
-All of these are planned as the Phase 1.5 spike on a real Cloudflare account.
+- real Hyperdrive pooling with `SET LOCAL`
+- a `BYPASSRLS` role on Neon
+- cold-start CPU on Cloudflare's machines

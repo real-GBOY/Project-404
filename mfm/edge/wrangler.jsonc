@@ -1,0 +1,103 @@
+// MFM Workspace on Cloudflare Workers: ONE Worker serves the dashboard (static assets) and the API
+// (/api/*) on one origin. Build first: `npm run build` (see build.mjs).
+//
+// Three configurations, never sharing bindings:
+//   (top level)        local development only: `npm run dev` (wrangler dev --local)
+//   env.preview        `npm run deploy:preview`, preview database + bucket
+//   env.production     `npm run release:prod`, production database + bucket (manual, approved)
+//
+// Every value marked REPLACE_ is created in YOUR Cloudflare account (see mfm/docs/deploy.md);
+// none of them exist yet. Secrets are never written here: `wrangler secret put … --env <env>`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mfm-workspace-dev",
+  "main": ".build/edge/worker.mjs",
+  "compatibility_date": "2025-09-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+
+  // Node-only or unused packages, replaced for the Worker bundle (see src/stub*.cjs).
+  "alias": {
+    "@nestjs/websockets/socket-module": "./src/stub-empty.cjs",
+    "@nestjs/microservices": "./src/stub-empty.cjs",
+    "@nestjs/microservices/microservices-module": "./src/stub-empty.cjs",
+    "@nestjs/platform-express": "./src/stub-empty.cjs",
+    "@fastify/static": "./src/stub-empty.cjs",
+    "@fastify/view": "./src/stub-empty.cjs",
+    "class-validator": "./src/stub-empty.cjs",
+    "class-transformer": "./src/stub-empty.cjs",
+    "class-transformer/storage": "./src/stub-empty.cjs",
+    "@nestjs/websockets": "./src/stub.cjs",
+    "socket.io": "./src/stub.cjs",
+    "@nestjs/swagger": "./src/stub.cjs",
+    "dotenv": "./src/stub.cjs",
+    "pino": "../../node_modules/pino/browser.js"
+  },
+
+  // The dashboard. Only /api/* reaches the Worker code; everything else is a static file, and
+  // unknown paths fall back to index.html (client-side routing).
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Local dev: point Hyperdrive at your local database with the env var
+  // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://…/mfm_dev
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local-dev" }],
+
+  "vars": {
+    "NODE_ENV": "development",
+    "AURIC_APP_URL": "http://localhost:8787",
+    "AURIC_SELF_SIGNUP": "false",
+    "AURIC_DOCS_ENABLED": "false",
+    "AURIC_APP_NAME": "MFM Workspace"
+  },
+
+  "observability": { "enabled": true },
+
+  "env": {
+    "preview": {
+      "name": "mfm-workspace-preview",
+      "workers_dev": true,
+      "hyperdrive": [
+        { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_PREVIEW_HYPERDRIVE_ID" }
+      ],
+      "triggers": { "crons": ["* * * * *"] },
+      "vars": {
+        "NODE_ENV": "production",
+        "AURIC_APP_URL": "REPLACE_WITH_PREVIEW_URL",
+        "MFM_PUBLIC_API_URL": "REPLACE_WITH_PREVIEW_URL",
+        "AURIC_SELF_SIGNUP": "false",
+        "AURIC_DOCS_ENABLED": "false",
+        "AURIC_APP_NAME": "MFM Workspace (preview)",
+        "AURIC_FILE_STORAGE_DRIVER": "r2",
+        "AURIC_R2_BUCKET": "mfm-media-preview",
+        "AURIC_MAIL_FROM": "REPLACE_WITH_SENDER_ADDRESS"
+      },
+      "observability": { "enabled": true }
+    },
+    "production": {
+      "name": "mfm-workspace",
+      "workers_dev": false,
+      "routes": [{ "pattern": "REPLACE_WITH_PRODUCTION_HOSTNAME", "custom_domain": true }],
+      "hyperdrive": [
+        { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_PRODUCTION_HYPERDRIVE_ID" }
+      ],
+      "triggers": { "crons": ["* * * * *"] },
+      "vars": {
+        "NODE_ENV": "production",
+        "AURIC_APP_URL": "REPLACE_WITH_PRODUCTION_URL",
+        "MFM_PUBLIC_API_URL": "REPLACE_WITH_PRODUCTION_URL",
+        "AURIC_SELF_SIGNUP": "false",
+        "AURIC_DOCS_ENABLED": "false",
+        "AURIC_APP_NAME": "MFM Workspace",
+        "AURIC_FILE_STORAGE_DRIVER": "r2",
+        "AURIC_R2_BUCKET": "mfm-media",
+        "AURIC_MAIL_FROM": "REPLACE_WITH_SENDER_ADDRESS"
+      },
+      "observability": { "enabled": true }
+    }
+  }
+}

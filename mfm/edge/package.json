@@ -1,0 +1,19 @@
+{
+  "name": "@mfm/edge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Workers build of the MFM Workspace API + dashboard. Bundles the compiled backend (mfm/backend) behind a Nest HTTP adapter for Workers; see mfm/docs/deploy.md.",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler dev --local",
+    "deploy:preview": "node build.mjs && wrangler deploy --env preview",
+    "release:prod": "node build.mjs && wrangler deploy --env production"
+  },
+  "comment_dependencies": "Build tooling only, plus @noble/hashes (pure-JS argon2id, bundled into the Worker). NestJS, Kysely, pg and every other runtime library resolve from the repo root's node_modules, the same physical copies Node uses, so there is no dual-package hazard.",
+  "devDependencies": {
+    "@noble/hashes": "^1.8.0",
+    "esbuild": "^0.25.10",
+    "wrangler": "^4.169.1"
+  }
+}
