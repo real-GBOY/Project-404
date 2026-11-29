@@ -1,4 +1,5 @@
 import { Test, type TestingModule } from "@nestjs/testing";
+import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { AppModule } from "@mfm/app.module.js";
 import { AppSeedService } from "@mfm/seed.js";
 import { CLOCK, REQUIRE_EMAIL_VERIFICATION, WORKER_AUTOSTART } from "@core/kernel/tokens.js";
@@ -18,7 +19,9 @@ export { asSystem, asUser, get, hasTestDb };
  * layered seed (Core RBAC + MFM permissions/roles). Mirrors Atlas's createRealestateTestApp.
  * Point AURIC_TEST_DATABASE_URL at an MFM-only database (e.g. mfm_test): the schema is dropped.
  */
-export async function createMfmTestApp(opts: { clock?: Clock } = {}): Promise<TestingModule> {
+export async function createMfmTestApp(opts: { clock?: Clock; http: true }): Promise<TestingModule & { http: NestFastifyApplication }>;
+export async function createMfmTestApp(opts?: { clock?: Clock; http?: false }): Promise<TestingModule>;
+export async function createMfmTestApp(opts: { clock?: Clock; http?: boolean } = {}): Promise<TestingModule> {
   applyTestConfig();
   await resetSchema();
   await migrateToLatest(TEST_DATABASE_URL);
@@ -29,6 +32,15 @@ export async function createMfmTestApp(opts: { clock?: Clock } = {}): Promise<Te
     .useValue(false);
   if (opts.clock) builder.overrideProvider(CLOCK).useValue(opts.clock);
   const moduleRef = await builder.compile();
+  if (opts.http) {
+    // Build the HTTP app BEFORE any init, so lifecycle hooks (event handler registration) run once.
+    const http = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+    http.setGlobalPrefix("api");
+    await http.init();
+    await http.getHttpAdapter().getInstance().ready();
+    await get<AppSeedService>(moduleRef, AppSeedService).seed();
+    return Object.assign(moduleRef, { http });
+  }
   await moduleRef.init();
   await get<AppSeedService>(moduleRef, AppSeedService).seed();
   return moduleRef;

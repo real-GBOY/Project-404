@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import { moduleLogger } from "@core/kernel/logging/logger.js";
+import { RateLimiter } from "@mfm/mfm/auth/rate-limiter.js";
 import { PublishingScheduler } from "./scheduler.js";
 
 const log = moduleLogger("mfm-scheduler-runner");
@@ -14,7 +15,10 @@ export class SchedulerRunner implements OnApplicationBootstrap, OnApplicationShu
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
 
-  constructor(private readonly scheduler: PublishingScheduler) {}
+  constructor(
+    private readonly scheduler: PublishingScheduler,
+    private readonly limiter: RateLimiter,
+  ) {}
 
   onApplicationBootstrap(): void {
     const ms = Number(process.env.MFM_SCHEDULER_INTERVAL_MS ?? 0);
@@ -33,6 +37,7 @@ export class SchedulerRunner implements OnApplicationBootstrap, OnApplicationShu
     this.running = true;
     try {
       await this.scheduler.runDue();
+      await this.limiter.prune();
     } catch (err) {
       log.error({ err }, "scheduled publishing run failed");
     } finally {

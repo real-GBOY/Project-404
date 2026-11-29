@@ -2,7 +2,7 @@
 
 MFM Workspace is the website CMS and editorial workspace for MFM, built on AURIC Core the same way as Atlas, Mizan and Workspace: its own app, database, users, roles and JWT secret, importing Core's source.
 
-**Status:** Phase 2 done (core backend). Articles, pages, taxonomy, media, dashboard, activity, settings and the scheduler are implemented behind Core auth and RBAC, with 36 passing tests (unit and integration on Postgres). Still to come: the dashboard web app (Phase 4), the public API (Phase 5) and the Cloudflare entry (Phase 6).
+**Status:** Phases 1 to 3 done (architecture, core backend, authentication). Articles, pages, taxonomy, media, dashboard, activity, settings and the scheduler are implemented behind Core auth and RBAC, with 44 passing tests (unit and integration on Postgres). Still to come: the dashboard web app (Phase 4), the public API (Phase 5) and the Cloudflare entry (Phase 6).
 
 ## Decisions
 
@@ -105,6 +105,24 @@ All management routes are under `/api/mfm/*`, behind Core's `JwtAuthGuard` + `Pe
 | `GET /api/public/mfm/pages/:locale/:slug`, `GET /api/public/mfm/articles?locale=&category=&tag=&page=`, `GET /api/public/mfm/articles/:locale/:slug`, `GET /api/public/mfm/{categories,tags,search}` | public: published snapshots only, no editorial fields |
 
 Team, members and roles reuse Core's `/api/organizations/*` and `/api/rbac/*`. Auth reuses Core's `/api/auth/*`. On Workers, MFM's edge adapter moves the refresh token into an `__Host-` httpOnly cookie (infrastructure report §5).
+
+## Sign-in and session (Phase 3)
+
+The dashboard signs in through MFM's own session routes on top of Core Identity. There is no second identity system.
+
+| Route | What it does |
+|---|---|
+| `POST /api/mfm/auth/sign-in` | Rate limited by IP and email before any password check. Core verifies the credentials, and MFM requires `read:mfm_dashboard` in the chosen organization. Several organizations return `chooseOrganization`. The refresh token goes into the `__Host-mfm_rt` cookie (HttpOnly, Secure, SameSite=Strict, Path=/, no Domain), the access token into the body. |
+| `POST /api/mfm/auth/refresh` | Needs the cookie, `X-AURIC-CSRF: 1` and an allowed Origin. It rotates the cookie. Core revokes every session if an old cookie is replayed. Optional `organizationId` switches organization. |
+| `POST /api/mfm/auth/sign-out` | Same CSRF rules. Revokes the session and clears the cookie. |
+| `POST /api/mfm/auth/password/forgot`, `…/reset` | Rate limited. Forgot always answers 204, so accounts can't be discovered. |
+| `GET /api/mfm/auth/me` | The current user's organization and permissions, for permission-aware navigation. |
+
+- **Rate limits** (`app/mfm/auth/rate-limiter.ts`): a fixed window in `mfm_rate_limits`, shared by every process or isolate, keyed by SHA-256 hashes. That table is readable only by the system role.
+- **Rules:** login 8 per 15 minutes per email and 30 per IP, forgot 3 per hour per email, reset 10 per 15 minutes per IP, uploads 60 per hour per user.
+- **Swappable store:** a Cloudflare Rate Limiting binding or Durable Object can replace the store through `RATE_LIMIT_STORE`.
+- **Invite-only:** `AURIC_SELF_SIGNUP=false` turns off Core's self-service registration.
+- **Known gap (Node only):** Core's own `/api/auth/*` routes stay mounted and unthrottled. On Cloudflare only MFM routes are exposed (Phase 6). Behind nginx, block them or add an edge rule.
 
 ## Environments
 

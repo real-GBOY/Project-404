@@ -15,11 +15,14 @@ import { DashboardController } from "./dashboard/dashboard.controller.js";
 import { DashboardService } from "./dashboard/dashboard-service.js";
 import { PublishingScheduler } from "./publishing/scheduler.js";
 import { SchedulerRunner } from "./publishing/scheduler-runner.js";
+import { SessionController } from "./auth/session.controller.js";
+import { SessionService } from "./auth/session-service.js";
+import { PostgresRateLimitStore, RATE_LIMIT_STORE, RateLimiter } from "./auth/rate-limiter.js";
 
 /** The MFM Workspace domain: CMS content, editorial workflow, media, SEO and publishing. */
 @Module({
   imports: [AuditModule, EventsModule, FilesModule],
-  controllers: [DashboardController, ArticlesController, PagesController, TaxonomyController, MediaController],
+  controllers: [SessionController, DashboardController, ArticlesController, PagesController, TaxonomyController, MediaController],
   providers: [
     AccessService,
     TaxonomyService,
@@ -31,7 +34,11 @@ import { SchedulerRunner } from "./publishing/scheduler-runner.js";
     DashboardService,
     PublishingScheduler,
     SchedulerRunner,
+    SessionService,
+    PostgresRateLimitStore,
+    { provide: RATE_LIMIT_STORE, useExisting: PostgresRateLimitStore },
+    RateLimiter,
   ],
-  exports: [ArticlesService, PagesService, TaxonomyService, MediaService, PublishingScheduler],
+  exports: [ArticlesService, PagesService, TaxonomyService, MediaService, PublishingScheduler, SessionService, RateLimiter],
 })
 export class MfmModule {}

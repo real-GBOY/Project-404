@@ -5,6 +5,7 @@ import { Conflict, Forbidden, NotFound, ValidationError } from "@core/kernel/err
 import { requireOrganizationId } from "@core/kernel/tenant.js";
 import { AUDIT_LOGGER, FILE_STORAGE, UNIT_OF_WORK } from "@core/kernel/tokens.js";
 import { mfmDb } from "@mfm/mfm/db/executor.js";
+import { RateLimiter, RULES } from "@mfm/mfm/auth/rate-limiter.js";
 import { mfmId } from "@mfm/mfm/shared/ids.js";
 import type { Paged } from "@mfm/mfm/shared/schemas.js";
 import { MEDIA_TYPES, type BeginUploadBody, type ListMediaQuery, type MediaMime, type RegisterMediaBody, type UpdateMediaBody } from "../validation/media.schema.js";
@@ -40,10 +41,12 @@ export class MediaService {
     @Inject(FILE_STORAGE) private readonly files: IFileStorage,
     @Inject(AUDIT_LOGGER) private readonly audit: IAuditLogger,
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    private readonly limiter: RateLimiter,
   ) {}
 
   /** Step 1: get a short-lived URL to PUT the file to. */
-  beginUpload(body: BeginUploadBody, actorId: string) {
+  async beginUpload(body: BeginUploadBody, actorId: string) {
+    await this.limiter.enforce([{ rule: RULES.uploadByUser, subject: actorId }]);
     return this.files.createUpload({
       originalName: body.originalName,
       contentType: body.contentType,
