@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditModule, EventsModule, FilesModule } from "@core/index.js";
+import { AuditModule, EventsModule, FilesModule, OrganizationsModule, RbacModule } from "@core/index.js";
 import { AccessService } from "./shared/access.js";
 import { TaxonomyController } from "./taxonomy/api/taxonomy.controller.js";
 import { TaxonomyService } from "./taxonomy/application/taxonomy-service.js";
@@ -18,11 +18,13 @@ import { SchedulerRunner } from "./publishing/scheduler-runner.js";
 import { SessionController } from "./auth/session.controller.js";
 import { SessionService } from "./auth/session-service.js";
 import { PostgresRateLimitStore, RATE_LIMIT_STORE, RateLimiter } from "./auth/rate-limiter.js";
+import { TeamController } from "./team/team.controller.js";
+import { TeamService } from "./team/team-service.js";
 
 /** The MFM Workspace domain: CMS content, editorial workflow, media, SEO and publishing. */
 @Module({
-  imports: [AuditModule, EventsModule, FilesModule],
-  controllers: [SessionController, DashboardController, ArticlesController, PagesController, TaxonomyController, MediaController],
+  imports: [AuditModule, EventsModule, FilesModule, OrganizationsModule, RbacModule],
+  controllers: [SessionController, DashboardController, ArticlesController, PagesController, TaxonomyController, MediaController, TeamController],
   providers: [
     AccessService,
     TaxonomyService,
@@ -38,6 +40,7 @@ import { PostgresRateLimitStore, RATE_LIMIT_STORE, RateLimiter } from "./auth/ra
     PostgresRateLimitStore,
     { provide: RATE_LIMIT_STORE, useExisting: PostgresRateLimitStore },
     RateLimiter,
+    TeamService,
   ],
   exports: [ArticlesService, PagesService, TaxonomyService, MediaService, PublishingScheduler, SessionService, RateLimiter],
 })

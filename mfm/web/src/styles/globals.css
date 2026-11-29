@@ -1,0 +1,167 @@
+@import "./tokens.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/alexandria";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Arabic content always gets its own face and direction. */
+[lang="ar"],
+[dir="rtl"] {
+  font-family: var(--font-arabic);
+}
+
+:where(a, button, [role="button"], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-primary-border);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-faint);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Rich-text editor content (TipTap / ProseMirror). */
+.prose-editor {
+  outline: none;
+  min-height: 320px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--color-body);
+}
+.prose-editor > * + * {
+  margin-top: 0.85em;
+}
+.prose-editor h2 {
+  font-family: var(--font-display);
+  font-size: 1.5em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-foreground);
+  line-height: 1.25;
+  margin-top: 1.6em;
+}
+.prose-editor h3 {
+  font-family: var(--font-display);
+  font-size: 1.22em;
+  font-weight: 600;
+  color: var(--color-foreground);
+  margin-top: 1.4em;
+}
+.prose-editor h4 {
+  font-size: 1.05em;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+.prose-editor ul,
+.prose-editor ol {
+  padding-inline-start: 1.4em;
+}
+.prose-editor ul {
+  list-style: disc;
+}
+.prose-editor ol {
+  list-style: decimal;
+}
+.prose-editor blockquote {
+  border-inline-start: 3px solid var(--color-primary);
+  padding-inline-start: 1em;
+  color: var(--color-secondary);
+  font-style: italic;
+}
+.prose-editor a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose-editor code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--color-surface-track);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+.prose-editor img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+.prose-editor img.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+}
+.prose-editor hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+.prose-editor table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.prose-editor th,
+.prose-editor td {
+  border: 1px solid var(--color-border);
+  padding: 6px 10px;
+  text-align: start;
+  vertical-align: top;
+}
+.prose-editor th {
+  background: var(--color-surface-subtle);
+  font-weight: 600;
+}
+.prose-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-placeholder);
+  float: inline-start;
+  height: 0;
+  pointer-events: none;
+}
