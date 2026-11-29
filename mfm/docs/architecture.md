@@ -102,7 +102,7 @@ All management routes are under `/api/mfm/*`, behind Core's `JwtAuthGuard` + `Pe
 | `GET/POST/PATCH/DELETE /api/mfm/categories`, `…/tags` | `manage:mfm_taxonomy` (reads: `read:mfm_article`) |
 | `GET /api/mfm/media`, `POST /api/mfm/media/uploads` (presign), `POST …/:id/confirm`, `PATCH/DELETE /api/mfm/media/:id` | read / upload / update / delete |
 | `GET /api/mfm/activity` | `read:mfm_analytics` (Core audit, MFM resources) |
-| `GET /api/public/mfm/pages/:locale/:slug`, `GET /api/public/mfm/articles?locale=&category=&tag=&page=`, `GET /api/public/mfm/articles/:locale/:slug`, `GET /api/public/mfm/{categories,tags,search}` | public: published snapshots only, no editorial fields |
+| `GET /api/public/mfm/:site/…` (see below) | public: published snapshots only, no editorial fields |
 
 Team, members and roles reuse Core's `/api/organizations/*` and `/api/rbac/*`. Auth reuses Core's `/api/auth/*`. On Workers, MFM's edge adapter moves the refresh token into an `__Host-` httpOnly cookie (infrastructure report §5).
 
@@ -123,6 +123,31 @@ The dashboard signs in through MFM's own session routes on top of Core Identity.
 - **Swappable store:** a Cloudflare Rate Limiting binding or Durable Object can replace the store through `RATE_LIMIT_STORE`.
 - **Invite-only:** `AURIC_SELF_SIGNUP=false` turns off Core's self-service registration.
 - **Known gap (Node only):** Core's own `/api/auth/*` routes stay mounted and unthrottled. On Cloudflare only MFM routes are exposed (Phase 6). Behind nginx, block them or add an edge rule.
+
+## Public content API (Phase 5)
+
+The website reads `GET /api/public/mfm/:site/…`, where `:site` is the organization's slug. It is anonymous and read-only. Every route reads **published snapshots** (`mfm_*_revisions` through `published_revision_id`), never the working copy. A draft, an unpublished edit to a live article, a hidden section or an unpublished page cannot reach it. Tests in `public-api/tests/public.integration.test.ts` check each of these cases.
+
+| Route | Returns |
+|---|---|
+| `GET /` | site: default locale, locales, site URL |
+| `GET /articles?locale=&category=&tag=&featured=&page=&pageSize=` | live article summaries, newest first (category/tag by slug; `pageSize` ≤ 50) |
+| `GET /articles/:slug?locale=` | one article: body (rich-text JSON), author display name, category, tags, featured image, SEO block, `alternates`, `media` map for body images |
+| `GET /pages?locale=` | live pages (key, slug, title) for navigation |
+| `GET /pages/:keyOrSlug?locale=` | one page: visible sections in order (`{type, variant, config, content}`), SEO, `media` map, `articles` map for case-study sections |
+| `GET /categories?locale=`, `GET /tags?locale=` | terms in that locale with live article counts |
+| `GET /sitemap` | every indexable page and article in every locale with `alternates` (noindex left out); paths only, the website owns URLs |
+| `GET /media/:id` | the file: a 302 to R2 (or the bytes with the local driver). **Only media that live content or a category uses**; draft-only uploads are a 404 |
+
+- **Localization.** `locale` is `en` or `ar`; without it, the site's default. Content not published in a locale is a 404 in that locale. `alternates` gives the slug in each other locale, for hreflang and the language switcher. Core sets `Content-Language` and `X-Content-Direction` (rtl for Arabic).
+- **What is never returned:** internal titles, workflow status, revision history, editor or author ids, emails.
+- **Caching.** Each JSON response has a strong ETag (If-None-Match → 304) and `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400`. With Cloudflare in front, a publish shows up within about 5 minutes and an API outage keeps serving the last copy for a day. Errors are cached for 30 s. Media redirects are cached for 60 s because they point at signed URLs.
+- **CORS** is `*` without credentials on these routes only. No cookies are read or set. The dashboard's credentialed CORS is unchanged.
+- **Tenancy.** The site slug is resolved to an organization with one system-context lookup (id by slug), because `organizations` is visible only to members under RLS. Everything after it runs inside that tenant, under RLS. The lookup is cached in memory for 60 s.
+- **Abuse.** 600 requests per minute per IP (Postgres limiter, `public:ip`). The CDN cache absorbs normal traffic.
+- **Media URLs** in responses use `MFM_PUBLIC_API_URL` when set (production), otherwise the request's own origin.
+
+Not built yet: full-text search, and redirects from old slugs after a slug change.
 
 ## Environments
 

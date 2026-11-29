@@ -97,4 +97,6 @@ export const RULES = {
   forgotByIp: { scope: "forgot:ip", limit: 10, windowSeconds: 60 * 60 },
   resetByIp: { scope: "reset:ip", limit: 10, windowSeconds: 15 * 60 },
   uploadByUser: { scope: "upload:user", limit: 60, windowSeconds: 60 * 60 },
+  /** Anonymous website reads. Generous: a CDN absorbs normal traffic; this stops cache-busting floods. */
+  publicByIp: { scope: "public:ip", limit: 600, windowSeconds: 60 },
 } satisfies Record<string, RateRule>;

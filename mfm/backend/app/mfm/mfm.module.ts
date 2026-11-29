@@ -20,11 +20,14 @@ import { SessionService } from "./auth/session-service.js";
 import { PostgresRateLimitStore, RATE_LIMIT_STORE, RateLimiter } from "./auth/rate-limiter.js";
 import { TeamController } from "./team/team.controller.js";
 import { TeamService } from "./team/team-service.js";
+import { PublicController } from "./public-api/public.controller.js";
+import { PublicService } from "./public-api/public-service.js";
+import { PublicRepository } from "./public-api/public-repository.js";
 
 /** The MFM Workspace domain: CMS content, editorial workflow, media, SEO and publishing. */
 @Module({
   imports: [AuditModule, EventsModule, FilesModule, OrganizationsModule, RbacModule],
-  controllers: [SessionController, DashboardController, ArticlesController, PagesController, TaxonomyController, MediaController, TeamController],
+  controllers: [SessionController, DashboardController, ArticlesController, PagesController, TaxonomyController, MediaController, TeamController, PublicController],
   providers: [
     AccessService,
     TaxonomyService,
@@ -41,6 +44,8 @@ import { TeamService } from "./team/team-service.js";
     { provide: RATE_LIMIT_STORE, useExisting: PostgresRateLimitStore },
     RateLimiter,
     TeamService,
+    PublicRepository,
+    PublicService,
   ],
   exports: [ArticlesService, PagesService, TaxonomyService, MediaService, PublishingScheduler, SessionService, RateLimiter],
 })
