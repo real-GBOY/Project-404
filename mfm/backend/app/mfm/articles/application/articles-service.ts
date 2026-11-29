@@ -6,6 +6,7 @@ import type { Clock } from "@core/kernel/clock.js";
 import { AUDIT_LOGGER, CLOCK, UNIT_OF_WORK } from "@core/kernel/tokens.js";
 import { AccessService, type Can } from "@mfm/mfm/shared/access.js";
 import { mapDbErrors, SLUG_CONFLICTS } from "@mfm/mfm/shared/db-errors.js";
+import { assertSeoAllowed } from "@mfm/mfm/shared/seo.js";
 import { syncMediaUsage } from "@mfm/mfm/shared/media-usage.js";
 import { mediaIdsIn, plainText } from "@mfm/mfm/shared/rich-text.js";
 import type { Locale, Paged } from "@mfm/mfm/shared/schemas.js";
@@ -75,6 +76,7 @@ export class ArticlesService {
     const id = await mapDbErrors(
       () =>
         this.uow.transaction(async () => {
+          assertSeoAllowed(body.locales, await this.access.for(actorId));
           const id = await this.repo.insert({
             internalTitle: body.internalTitle,
             authorId: actorId,
@@ -100,6 +102,7 @@ export class ArticlesService {
           const row = await this.requireRow(id, true);
           const can = await this.access.for(actorId);
           this.assertMayEdit(row, can, actorId);
+          assertSeoAllowed(body.locales, can);
           if (!isEditable(row.status)) {
             throw Conflict("mfm.article.locked", `An article that is ${row.status.replace("_", " ")} cannot be edited. Withdraw it first.`);
           }
@@ -245,7 +248,9 @@ export class ArticlesService {
       updatedBy: actorId,
     });
     if (action === "submit" || action === "approve") await this.repo.addRevision(id, action, await this.repo.snapshot(id), actorId);
-    await this.repo.addTransition(id, row.status, plan.to, actorId, note);
+    // A status that does not change (e.g. unpublishing a live article whose copy is already a draft)
+    // is not a workflow transition; the audit entry below still records the action.
+    if (plan.to !== row.status) await this.repo.addTransition(id, row.status, plan.to, actorId, note);
     if (plan.takeOffline || plan.to === "archived") await syncMediaUsage("article", id, plan.to === "archived" ? [] : mediaOf(await this.repo.snapshot(id)));
     await this.audit.record({ actorId, action: `mfm.article.${action}`, resourceType: "mfm_article", resourceId: id, metadata: { from: row.status, to: plan.to, ...(plan.scheduledAt ? { scheduledAt: plan.scheduledAt.toISOString() } : {}), ...(note ? { note } : {}) } });
   }
@@ -257,7 +262,7 @@ export class ArticlesService {
     const rev = await this.repo.addRevision(row.id, "publish", snapshot, actorId ?? row.updatedBy);
     const now = this.clock.now();
     await this.repo.setStatus(row.id, "published", { publishedRevisionId: rev.id, publishedAt: row.publishedAt ?? now, scheduledAt: null, updatedBy: actorId });
-    await this.repo.addTransition(row.id, row.status, "published", actorId, note);
+    if (row.status !== "published") await this.repo.addTransition(row.id, row.status, "published", actorId, note);
     await this.audit.record({
       actorId,
       ...(actorId ? {} : { actorType: "system" as const }),

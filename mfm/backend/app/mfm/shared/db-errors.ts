@@ -14,6 +14,15 @@ export async function mapDbErrors<T>(fn: () => Promise<T>, conflicts: Record<str
       throw Conflict(hit.code, hit.message);
     }
     if (e.code === "23514") throw ValidationError("mfm.invalid", "Some values are not allowed.", { constraint: e.constraint });
+    if (e.code === "23503") {
+      // A reference to something that does not exist in this organization (composite tenant FKs
+      // make another tenant's ids look exactly like missing ones, which is the point).
+      const c = e.constraint ?? "";
+      if (c.includes("media")) throw ValidationError("mfm.media.not_found", "Some media no longer exists in the library.");
+      if (c.includes("category")) throw ValidationError("mfm.category.not_found", "That category does not exist.");
+      if (c.includes("tag")) throw ValidationError("mfm.tag.not_found", "One of the tags does not exist.");
+      throw ValidationError("mfm.reference_not_found", "Something this refers to does not exist.");
+    }
     throw err;
   }
 }

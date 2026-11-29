@@ -6,12 +6,32 @@ import { TaxonomyService } from "./taxonomy/application/taxonomy-service.js";
 import { ArticlesController } from "./articles/api/articles.controller.js";
 import { ArticlesService } from "./articles/application/articles-service.js";
 import { ArticlesRepository } from "./articles/infrastructure/articles-repository.js";
+import { PagesController } from "./pages/api/pages.controller.js";
+import { PagesService } from "./pages/application/pages-service.js";
+import { PagesRepository } from "./pages/infrastructure/pages-repository.js";
+import { MediaController } from "./media/api/media.controller.js";
+import { MediaService } from "./media/application/media-service.js";
+import { DashboardController } from "./dashboard/dashboard.controller.js";
+import { DashboardService } from "./dashboard/dashboard-service.js";
+import { PublishingScheduler } from "./publishing/scheduler.js";
+import { SchedulerRunner } from "./publishing/scheduler-runner.js";
 
-/** The MFM Workspace domain: CMS content, editorial workflow, media and SEO. */
+/** The MFM Workspace domain: CMS content, editorial workflow, media, SEO and publishing. */
 @Module({
   imports: [AuditModule, EventsModule, FilesModule],
-  controllers: [TaxonomyController, ArticlesController],
-  providers: [AccessService, TaxonomyService, ArticlesRepository, ArticlesService],
-  exports: [TaxonomyService, ArticlesService],
+  controllers: [DashboardController, ArticlesController, PagesController, TaxonomyController, MediaController],
+  providers: [
+    AccessService,
+    TaxonomyService,
+    ArticlesRepository,
+    ArticlesService,
+    PagesRepository,
+    PagesService,
+    MediaService,
+    DashboardService,
+    PublishingScheduler,
+    SchedulerRunner,
+  ],
+  exports: [ArticlesService, PagesService, TaxonomyService, MediaService, PublishingScheduler],
 })
 export class MfmModule {}

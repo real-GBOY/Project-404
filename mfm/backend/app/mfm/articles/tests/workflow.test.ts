@@ -17,7 +17,7 @@ describe("article workflow", () => {
     expect(plan("submit", "changes_requested", "mfm_author")).toMatchObject({ ok: true, to: "in_review" });
     expect(plan("approve", "in_review", "mfm_reviewer")).toMatchObject({ ok: true, to: "approved" });
     const at = new Date("2026-12-02T09:00:00Z");
-    expect(plan("schedule", "approved", "mfm_managing_editor", { scheduledAt: at })).toEqual({ ok: true, noop: false, from: "approved", to: "scheduled", scheduledAt: at });
+    expect(plan("schedule", "approved", "mfm_managing_editor", { scheduledAt: at })).toMatchObject({ ok: true, noop: false, from: "approved", to: "scheduled", scheduledAt: at, goLive: false });
     expect(plan("publish", "scheduled", "mfm_managing_editor")).toMatchObject({ ok: true, to: "published" });
   });
 

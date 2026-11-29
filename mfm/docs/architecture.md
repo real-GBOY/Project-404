@@ -2,7 +2,7 @@
 
 MFM Workspace is the website CMS and editorial workspace for MFM, built on AURIC Core the same way as Atlas, Mizan and Workspace: its own app, database, users, roles and JWT secret, importing Core's source.
 
-**Status:** Phase 1, architecture and database. Schema, permissions, roles, workflow rules and section schemas exist and are tested. Use cases, controllers, the dashboard and the Cloudflare entry come in later phases.
+**Status:** Phase 2 done (core backend). Articles, pages, taxonomy, media, dashboard, activity, settings and the scheduler are implemented behind Core auth and RBAC, with 36 passing tests (unit and integration on Postgres). Still to come: the dashboard web app (Phase 4), the public API (Phase 5) and the Cloudflare entry (Phase 6).
 
 ## Decisions
 
@@ -24,12 +24,18 @@ So production on Workers uses a small router that calls the same use cases from 
 - Edits to published content, rejected drafts and anything unpublished can never leak. Re-publishing is the only way new text goes live.
 - `mfm_articles_published_check` / `mfm_pages_published_check` make "published without a snapshot" impossible in the database itself.
 
-### ADR-004: The workflow is a domain state machine
-Core deferred its workflow engine, so MFM owns one: `app/mfm/articles/domain/workflow.ts`.
-- **Gating:** every action needs a specific permission and an allowed source status.
-- **Interface:** use cases persist only what `planTransition()` returns, so no endpoint takes a raw status.
-- **Publishing is idempotent:** publishing a published article is a no-op.
-- **History:** every transition is written to `mfm_article_transitions` and the Core audit log in one transaction.
+### ADR-004: The workflow is a domain state machine, with "working copy" separate from "live"
+Core deferred its workflow engine, so MFM owns one: `app/mfm/articles/domain/workflow.ts`. Two facts describe an article:
+- **`status`** is the state of the working copy editors see.
+- **Live** means a published snapshot is being served (`published_revision_id`).
+
+How they interact:
+- **Edits after approval:** editing an approved or published article sends the working copy back to draft for review again. A live snapshot stays public until the new version is published.
+- **Unpublish** removes the live snapshot. **Archive** also takes the article off the site.
+- **Gating:** every action needs a specific permission and an allowed source state. Use cases persist only what `planTransition()` returns, so no endpoint takes a raw status.
+- **Idempotent publishing:** publishing what is already live and unchanged is a no-op.
+- **Scheduling:** the scheduler claims rows with `FOR UPDATE` and re-checks them, so overlapping runs publish once.
+- **History:** every status change goes to `mfm_article_transitions` and every action to the Core audit log, in the same transaction as the change.
 
 ### ADR-005: A controlled page builder with typed sections
 - **Section types:** 13 of them (`app/mfm/pages/domain/sections.ts`), each with a Zod schema for `config` (language-neutral) and per-locale content.
@@ -82,7 +88,7 @@ Format `action:resource`. Seeded by `app/seed.ts` from `app/mfm/permissions.ts` 
 | `read:mfm_analytics` | ✓ | ✓ | | | ✓ | ✓ |
 | `manage:mfm_settings` + Core team, role and audit permissions | ✓ | (audit read) | | | | |
 
-## API contract (Phase 2 and 5 build these)
+## API contract (management routes built in Phase 2; public routes in Phase 5)
 
 All management routes are under `/api/mfm/*`, behind Core's `JwtAuthGuard` + `PermissionGuard`. Public routes are under `/api/public/mfm/*`: read-only, snapshot-backed and cacheable.
 
@@ -113,7 +119,8 @@ Team, members and roles reuse Core's `/api/organizations/*` and `/api/rbac/*`. A
 ```bash
 cd mfm/backend
 npm run migrate          # needs AURIC_DATABASE_URL in mfm/backend/.env (an MFM-only database)
-npm run dev              # Node + Fastify, port from AURIC_PORT
+npm run dev              # Node + Fastify, port from AURIC_PORT; OpenAPI at /api/docs
+MFM_SCHEDULER_INTERVAL_MS=60000 npm run dev   # also publish scheduled content every minute (Node only)
 AURIC_TEST_DATABASE_URL=postgres://…/mfm_test npm test   # the schema in that DB is dropped and rebuilt
 ```
 
