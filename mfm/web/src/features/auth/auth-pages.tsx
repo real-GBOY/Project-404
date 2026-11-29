@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Building2, Clock3, KeyRound, LockKeyhole, MailCheck, ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,14 +7,24 @@ import { api, ApiError } from "@/lib/http";
 import { useSession } from "@/lib/session";
 
 /** The split-screen frame every sign-in screen shares: the MFM line on ink, the form on paper. */
+/** Only same-app paths: never another site after signing in ("//x", "/\x" and "https://x" are refused). */
+function safeNext(next: string | null): string {
+  return next && /^\/(?![/\\])/.test(next) ? next : "/";
+}
+
 function AuthFrame({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-sidebar p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <img src="/logo-light.svg" alt="MFM" className="h-9 w-auto self-start" />
-        <div className="relative">
-          <div className="absolute -left-12 right-[-48px] top-1/2 h-[18px] -translate-y-1/2 bg-[#2cc5c0]/25" aria-hidden="true" />
-          <img src="/logo-light.svg" alt="" className="relative mx-auto w-[68%] opacity-90" aria-hidden="true" />
+        {/* The MFM line, as on the website hero: the logo wipes in, then its two end arms (the
+            outer Ms) carry on as solid bars out to the panel edges. Measured from the logo outline:
+            each arm is 10.9% of the logo's height thick, the left centred at 49.99%, the right at
+            50.29%; each bar starts 2% inside the logo's edge and grows outward from there. */}
+        <div className="relative mx-auto w-[68%]" aria-hidden="true">
+          <span className="mfm-arm absolute right-[98%] top-[44.54%] h-[10.9%] w-[60vw] origin-right bg-[#2CC5C0]" />
+          <span className="mfm-arm absolute left-[98%] top-[44.84%] h-[10.9%] w-[60vw] origin-left bg-[#2CC5C0]" />
+          <img src="/logo-light.svg" alt="" className="mfm-logo-wipe relative block w-full" />
         </div>
         <div>
           <p className="font-display text-[26px] font-semibold leading-tight tracking-[-0.015em]">
@@ -71,7 +81,7 @@ export function SignInPage() {
     try {
       const res = await signIn(email, password, organizationId);
       if (res) setOrgs(res.chooseOrganization);
-      else navigate(params.get("next") || "/", { replace: true });
+      else navigate(safeNext(params.get("next")), { replace: true });
     } catch (e) {
       if (e instanceof ApiError && e.code === "mfm.auth.no_access") navigate("/no-access", { replace: true });
       else setError(messageOf(e));
@@ -225,6 +235,50 @@ export function ResetPasswordPage() {
           Save password
         </Button>
       </form>
+    </AuthFrame>
+  );
+}
+
+/** Landing page for the link in the account verification email (`/verify-email?token=…`). */
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const [state, setState] = useState<"working" | "done" | "failed">(token ? "working" : "failed");
+  const [error, setError] = useState<string | null>(token ? null : "This link is incomplete. Open it from your email again.");
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!token || sent.current) return; // a token works once; never send it twice (React dev double-effects)
+    sent.current = true;
+    api("/mfm/auth/email/verify", { method: "POST", anonymous: true, body: { token } })
+      .then(() => setState("done"))
+      .catch((err) => {
+        setError(messageOf(err));
+        setState("failed");
+      });
+  }, [token]);
+  if (state === "working") {
+    return (
+      <AuthFrame>
+        <Heading icon={<MailCheck className="h-5 w-5" />} title="Confirming your email…" />
+      </AuthFrame>
+    );
+  }
+  if (state === "done") {
+    return (
+      <AuthFrame>
+        <Heading icon={<MailCheck className="h-5 w-5" />} title="Your email is confirmed" text="If you were invited, set your password with the other email we sent you, then sign in." />
+        <Button asChild size="lg">
+          <Link to="/sign-in">Go to sign in</Link>
+        </Button>
+      </AuthFrame>
+    );
+  }
+  return (
+    <AuthFrame>
+      <Heading icon={<ShieldX className="h-5 w-5" />} title="We couldn’t confirm this email" text={error ?? undefined} />
+      <Button asChild size="lg" variant="secondary">
+        <Link to="/sign-in">Go to sign in</Link>
+      </Button>
     </AuthFrame>
   );
 }

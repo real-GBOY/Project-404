@@ -9,6 +9,8 @@ import { IdentityService } from "@core/identity/application/identity-service.js"
 import { OrganizationService } from "@core/organizations/application/organization-service.js";
 import { RbacService } from "@core/rbac/application/rbac-service.js";
 import { runAsSystem } from "@core/kernel/logging/context.js";
+import { currentExecutor, unitOfWork } from "@core/kernel/db/db.js";
+import { sql } from "kysely";
 import { AccessService } from "@mfm/mfm/shared/access.js";
 import { MFM_ROLES } from "@mfm/mfm/shared/roles.js";
 
@@ -75,6 +77,12 @@ export class TeamService {
     );
   }
 
+  /** Names only (no emails, roles or status), for showing who wrote or reviewed something. */
+  async people(): Promise<{ userId: string; displayName: string | null }[]> {
+    const members = await this.orgs.listMembers(requireOrganizationId());
+    return Promise.all(members.map(async (m) => ({ userId: m.userId, displayName: (await this.users.getUser(m.userId))?.displayName ?? null })));
+  }
+
   async invite(body: InviteBody, actorId: string): Promise<TeamMember> {
     const org = requireOrganizationId();
     const can = await this.access.for(actorId);
@@ -90,10 +98,18 @@ export class TeamService {
       }
       throw err;
     }
+    // Core leaves a new account "pending" until its email is verified, and a pending account
+    // cannot sign in. An invitee cannot sign in anyway until they set a password through the
+    // link emailed to that address (the password above is random and never shown), so the
+    // account is activated now; that reset link is the proof of the address. The email itself
+    // is marked verified only if they also follow the verification link.
+    await runAsSystem(() =>
+      unitOfWork.transaction(() => sql`update users set status = 'active' where id = ${userId} and status = 'pending'`.execute(currentExecutor())),
+    );
     await this.orgs.addMember({ organizationId: org, userId, actorId });
     await runAsSystem(() => this.rbac.assignRole(userId, body.roleKey, actorId, org));
     await this.identity.requestPasswordReset(body.email);
-    await this.audit.record({ actorId, action: "mfm.team.invited", resourceType: "user", resourceId: userId, metadata: { roleKey: body.roleKey } });
+    await unitOfWork.transaction(() => this.audit.record({ actorId, action: "mfm.team.invited", resourceType: "user", resourceId: userId, metadata: { roleKey: body.roleKey } }));
     return (await this.list()).find((m) => m.userId === userId)!;
   }
 
@@ -109,7 +125,7 @@ export class TeamService {
       if (key !== roleKey && member.roleKey === key) await runAsSystem(() => this.rbac.removeRole(userId, key, org));
     }
     if (member.roleKey !== roleKey) await runAsSystem(() => this.rbac.assignRole(userId, roleKey, actorId, org));
-    await this.audit.record({ actorId, action: "mfm.team.role_changed", resourceType: "user", resourceId: userId, before: { roleKey: member.roleKey }, after: { roleKey } });
+    await unitOfWork.transaction(() => this.audit.record({ actorId, action: "mfm.team.role_changed", resourceType: "user", resourceId: userId, before: { roleKey: member.roleKey }, after: { roleKey } }));
     return (await this.list()).find((m) => m.userId === userId)!;
   }
 
@@ -124,6 +140,6 @@ export class TeamService {
     }
     if (member.roleKey) await runAsSystem(() => this.rbac.removeRole(userId, member.roleKey!, org));
     await this.orgs.removeMember(org, userId, actorId);
-    await this.audit.record({ actorId, action: "mfm.team.removed", resourceType: "user", resourceId: userId, before: { roleKey: member.roleKey } });
+    await unitOfWork.transaction(() => this.audit.record({ actorId, action: "mfm.team.removed", resourceType: "user", resourceId: userId, before: { roleKey: member.roleKey } }));
   }
 }

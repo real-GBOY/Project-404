@@ -9,7 +9,7 @@ import { JwtAuthGuard } from "@core/http/jwt-auth.guard.js";
 import { ZodBody } from "@core/http/zod.pipe.js";
 import type { Principal } from "@core/http/principal.js";
 import { clearRefreshCookie, CSRF_HEADER, isAllowedOrigin, readCookie, REFRESH_COOKIE, refreshCookie } from "./session.js";
-import { forgotSchema, resetSchema, SessionService, signInSchema, switchOrgSchema, type SignInBody } from "./session-service.js";
+import { forgotSchema, resetSchema, verifyEmailSchema, SessionService, signInSchema, switchOrgSchema, type SignInBody } from "./session-service.js";
 
 /**
  * MFM Workspace session endpoints. The dashboard uses only these: tokens never touch
@@ -69,6 +69,13 @@ export class SessionController {
   async reset(@Body(ZodBody(resetSchema)) body: { token: string; password: string }, @Req() req: FastifyRequest) {
     this.assertOrigin(req);
     await this.sessions.resetPassword(body.token, body.password, req.ip ?? null);
+  }
+
+  @Post("email/verify")
+  @HttpCode(204)
+  async verifyEmail(@Body(ZodBody(verifyEmailSchema)) body: { token: string }, @Req() req: FastifyRequest) {
+    this.assertOrigin(req);
+    await this.sessions.verifyEmail(body.token, req.ip ?? null);
   }
 
   /** Who am I in this workspace: drives the dashboard's permission-aware navigation. */

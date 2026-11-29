@@ -63,12 +63,41 @@ body {
   background: transparent;
 }
 
+/* The MFM line on the sign-in panel, as on the website hero: the logo wipes in from the left,
+   then its two end arms carry on as bars out to the panel edges (mfm-pr LogoLine.tsx). */
+@keyframes mfm-logo-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes mfm-arm-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.mfm-logo-wipe {
+  animation: mfm-logo-wipe 1.8s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
+}
+.mfm-arm {
+  animation: mfm-arm-grow 1.4s cubic-bezier(0.16, 1, 0.3, 1) 1.9s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
+  }
+  .mfm-logo-wipe,
+  .mfm-arm {
+    animation-delay: 0s !important;
   }
 }
 

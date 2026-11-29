@@ -28,7 +28,7 @@ export default function ArticlesList({ preset }: { preset: Preset }) {
   const status = preset === "all" ? (params.get("status") ?? "") : cfg.query.status ?? "";
   const categoryId = params.get("category") ?? "";
   const page = Number(params.get("page") ?? 1);
-  const who = usePeople(can("read", "organization"));
+  const who = usePeople();
   const cats = useCategories();
 
   const list = useQuery({

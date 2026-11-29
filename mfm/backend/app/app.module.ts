@@ -1,5 +1,5 @@
 import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import {
   KernelModule,
   EventsModule,
@@ -16,6 +16,7 @@ import { AppExceptionFilter } from "@core/http/app-exception.filter.js";
 import { RequestContextMiddleware } from "@core/http/request-context.middleware.js";
 import { HealthController } from "@core/observability/health.controller.js";
 import { MfmModule } from "@mfm/mfm/mfm.module.js";
+import { MfmRouteGate, MfmRouteGuard } from "@mfm/mfm/shared/route-gate.middleware.js";
 import { AppSeedService } from "./seed.js";
 
 /**
@@ -42,11 +43,14 @@ import { AppSeedService } from "./seed.js";
     SeedService,
     AppSeedService,
     RequestContextMiddleware,
+    MfmRouteGate,
     { provide: APP_FILTER, useClass: AppExceptionFilter },
+    { provide: APP_GUARD, useClass: MfmRouteGuard },
   ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestContextMiddleware).forRoutes("{*path}");
+    // Context first (correlation id on every response), then MFM's route allow-list.
+    consumer.apply(RequestContextMiddleware, MfmRouteGate).forRoutes("{*path}");
   }
 }

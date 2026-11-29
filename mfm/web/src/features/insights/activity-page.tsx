@@ -7,13 +7,11 @@ import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from "@/components
 import { formatDateTime } from "@/lib/format";
 import { api } from "@/lib/http";
 import { usePeople } from "@/lib/queries";
-import { useSession } from "@/lib/session";
 import type { ActivityEntry } from "@/lib/types";
 import { activityHref, describeActivity } from "./activity-text";
 
 export default function ActivityPage() {
-  const { can } = useSession();
-  const who = usePeople(can("read", "organization"));
+  const who = usePeople();
   const [type, setType] = useState("");
   const q = useQuery({ queryKey: ["activity", type], queryFn: () => api<ActivityEntry[]>("/mfm/activity", { query: { resourceType: type || undefined, limit: 100 } }) });
   return (

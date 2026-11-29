@@ -2,7 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, Outlet, useLocation } from "react-router-dom";
 import { Spinner } from "@/components/ui/surface";
 import { useSession } from "@/lib/session";
-import { ForgotPasswordPage, NoAccessPage, ResetPasswordPage, SessionExpiredPage, SignInPage } from "@/features/auth/auth-pages";
+import { ForgotPasswordPage, NoAccessPage, ResetPasswordPage, VerifyEmailPage, SessionExpiredPage, SignInPage } from "@/features/auth/auth-pages";
 import { AppShell } from "./shell";
 
 const Overview = lazy(() => import("@/features/overview/overview-page"));
@@ -52,6 +52,7 @@ export const router = createBrowserRouter([
   { path: "/sign-in", element: <GuestOnly><SignInPage /></GuestOnly> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
   { path: "/reset-password", element: <ResetPasswordPage /> },
+  { path: "/verify-email", element: <VerifyEmailPage /> },
   { path: "/session-expired", element: <GuestOnly><SessionExpiredPage /></GuestOnly> },
   { path: "/no-access", element: <NoAccessPage /> },
   {

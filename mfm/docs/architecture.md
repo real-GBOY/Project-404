@@ -104,7 +104,7 @@ All management routes are under `/api/mfm/*`, behind Core's `JwtAuthGuard` + `Pe
 | `GET /api/mfm/activity` | `read:mfm_analytics` (Core audit, MFM resources) |
 | `GET /api/public/mfm/:site/…` (see below) | public: published snapshots only, no editorial fields |
 
-Team, members and roles reuse Core's `/api/organizations/*` and `/api/rbac/*`. Auth reuses Core's `/api/auth/*`. On Workers, MFM's edge adapter moves the refresh token into an `__Host-` httpOnly cookie (infrastructure report §5).
+**Core's own HTTP routes are not exposed** (`/api/auth`, `/api/organizations`, `/api/rbac`, …). An allow-list (`shared/route-gate.middleware.ts`, as middleware and a global guard) leaves only `/api/mfm/*`, `/api/public/mfm/*`, `/api/health` and the local upload target. MFM's own routes use Core's services. On Workers, MFM's edge adapter moves the refresh token into an `__Host-` httpOnly cookie (infrastructure report §5).
 
 ## Sign-in and session (Phase 3)
 
@@ -147,7 +147,8 @@ The website reads `GET /api/public/mfm/:site/…`, where `:site` is the organiza
 - **Abuse.** 600 requests per minute per IP (Postgres limiter, `public:ip`). The CDN cache absorbs normal traffic.
 - **Media URLs** in responses use `MFM_PUBLIC_API_URL` when set (production), otherwise the request's own origin.
 
-Not built yet: full-text search, and redirects from old slugs after a slug change.
+- **Search:** `GET /search?q=&locale=` searches live articles (title, excerpt, body text).
+- **Moved slugs:** a slug that changed answers **301** to the current one (with `{movedTo}` in the body).
 
 ## Environments
 
@@ -174,3 +175,7 @@ Built: `mfm/edge/`, a NestJS HTTP adapter for Workers plus a build that swaps fo
 - real Hyperdrive pooling with `SET LOCAL`
 - a `BYPASSRLS` role on Neon
 - cold-start CPU on Cloudflare's machines
+
+## Testing and hardening (Phase 7)
+
+See **`docs/testing-and-hardening.md`**: 68 tests, the dashboard flows checked in a browser, nine bugs found and fixed, the security review, and the open items.

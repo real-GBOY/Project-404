@@ -20,6 +20,13 @@ export class TeamController {
     return this.service.list();
   }
 
+  /** Display names of everyone in the workspace, for bylines and activity (any workspace member). */
+  @Get("people")
+  @RequirePermission("read", "mfm_dashboard")
+  people() {
+    return this.service.people();
+  }
+
   @Get("roles")
   @RequirePermission("read", "mfm_dashboard")
   roles() {

@@ -3,7 +3,7 @@ import { permKey, type RoleSeed } from "./rbac.js";
 
 /**
  * The business roles MFM seeds into Core RBAC. Roles are global; only `user_roles` assignments
- * are tenant-scoped (docs/tenancy.md). They are editable afterward through Core `/api/rbac`.
+ * are tenant-scoped (docs/tenancy.md). Core's `/api/rbac` routes are not exposed by MFM (see route-gate.middleware.ts); roles are assigned through `/api/mfm/team`.
  * Nothing in the domain branches on a role key, only on permissions.
  */
 

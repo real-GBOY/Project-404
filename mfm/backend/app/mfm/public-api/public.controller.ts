@@ -5,7 +5,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { ZodQuery } from "@core/http/zod.pipe.js";
 import { RateLimiter, RULES } from "@mfm/mfm/auth/rate-limiter.js";
 import type { Locale } from "@mfm/mfm/shared/schemas.js";
-import { listArticlesQuery, localeQuery, PublicService, type ListArticlesQuery, type RequestOrigin } from "./public-service.js";
+import { listArticlesQuery, localeQuery, PublicService, searchQuery, type ListArticlesQuery, type RequestOrigin, type SearchQuery } from "./public-service.js";
 
 /**
  * Cache policy for public content. Browsers revalidate after a minute (cheap: ETag → 304);
@@ -42,9 +42,14 @@ export class PublicController {
     return this.respond(req, reply, () => this.content.listArticles(site, q, origin(req)));
   }
 
+  @Get("search")
+  search(@Param("site") site: string, @Query(ZodQuery(searchQuery)) q: SearchQuery, @Req() req: FastifyRequest, @Res() reply: FastifyReply) {
+    return this.respond(req, reply, () => this.content.search(site, q, origin(req)));
+  }
+
   @Get("articles/:slug")
   article(@Param("site") site: string, @Param("slug") slug: string, @Query(ZodQuery(localeQuery)) q: { locale?: Locale }, @Req() req: FastifyRequest, @Res() reply: FastifyReply) {
-    return this.respond(req, reply, () => this.content.article(site, slug, q.locale, origin(req)));
+    return this.respond(req, reply, () => this.content.article(site, slug, q.locale, origin(req)), (to) => `/api/public/mfm/${encodeURIComponent(site)}/articles/${encodeURIComponent(to.slug)}?locale=${to.locale}`);
   }
 
   @Get("pages")
@@ -54,7 +59,7 @@ export class PublicController {
 
   @Get("pages/:keyOrSlug")
   page(@Param("site") site: string, @Param("keyOrSlug") keyOrSlug: string, @Query(ZodQuery(localeQuery)) q: { locale?: Locale }, @Req() req: FastifyRequest, @Res() reply: FastifyReply) {
-    return this.respond(req, reply, () => this.content.page(site, keyOrSlug, q.locale, origin(req)));
+    return this.respond(req, reply, () => this.content.page(site, keyOrSlug, q.locale, origin(req)), (to) => `/api/public/mfm/${encodeURIComponent(site)}/pages/${encodeURIComponent(to.slug)}?locale=${to.locale}`);
   }
 
   @Get("categories")
@@ -92,16 +97,23 @@ export class PublicController {
   }
 
   /** JSON with a strong ETag; a matching If-None-Match gets an empty 304. */
-  private async respond(req: FastifyRequest, reply: FastifyReply, load: () => Promise<unknown>) {
+  private async respond(req: FastifyRequest, reply: FastifyReply, load: () => Promise<unknown>, movedLocation?: (to: { locale: string; slug: string }) => string) {
     await this.limiter.enforce([{ rule: RULES.publicByIp, subject: req.ip }]);
     publicHeaders(reply);
-    let body: string;
+    let data: unknown;
     try {
-      body = JSON.stringify(await load());
+      data = await load();
     } catch (err) {
       reply.header("cache-control", MISS_CACHE);
       throw err;
     }
+    // A slug that moved: 301 to the current one, with the new slug in the body for clients
+    // that do not follow redirects (the website uses it to redirect its own visitor).
+    if (movedLocation && data && typeof data === "object" && "movedTo" in data) {
+      const to = (data as { movedTo: { locale: string; slug: string } }).movedTo;
+      return reply.status(301).header("location", movedLocation(to)).header("cache-control", CONTENT_CACHE).header("content-type", "application/json; charset=utf-8").send(JSON.stringify(data));
+    }
+    const body = JSON.stringify(data);
     const etag = `"${createHash("sha256").update(body).digest("base64url").slice(0, 32)}"`;
     reply.header("etag", etag).header("cache-control", CONTENT_CACHE);
     const inm = req.headers["if-none-match"];

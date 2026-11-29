@@ -26,7 +26,7 @@ function Stat({ label, value, icon, to, tone }: { label: string; value: number |
 export default function OverviewPage() {
   const { session, can } = useSession();
   const q = useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/mfm/dashboard") });
-  const who = usePeople(can("read", "organization"));
+  const who = usePeople();
   const first = (session?.user?.displayName || "").split(" ")[0];
   const d = q.data;
 

@@ -84,7 +84,7 @@ export default function ArticleEditor() {
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
-  const who = usePeople(can("read", "organization"));
+  const who = usePeople();
   const cats = useCategories();
   const tags = useTags();
   const seoAllowed = can("manage", "mfm_seo");
@@ -520,8 +520,7 @@ function SeoPanel({ lang, L, setL, editable, seoAllowed }: { lang: Locale; L: Lo
 }
 
 function HistoryModal({ open, onClose, id, editable, onRestored }: { open: boolean; onClose: () => void; id: string; editable: boolean; onRestored: (d: ArticleDetail) => void }) {
-  const { can } = useSession();
-  const who = usePeople(can("read", "organization"));
+  const who = usePeople();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();

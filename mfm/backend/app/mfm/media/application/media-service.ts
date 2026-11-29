@@ -140,10 +140,22 @@ export class MediaService {
     });
   }
 
-  /** A short-lived URL to view or download the file. */
+  /**
+   * A URL to view the file. R2 gives a direct (public or short-lived signed) https URL. Core's
+   * local development driver returns a path with no route behind it, so for local files MFM
+   * serves the bytes itself through `/api/mfm/media/:id/content` (same permission as this call).
+   */
   async url(id: string): Promise<{ url: string }> {
     const item = await this.get(id);
-    return { url: await this.files.getUrl({ id: item.fileId }) };
+    const url = await this.files.getUrl({ id: item.fileId });
+    return { url: /^https?:\/\//i.test(url) ? url : `/api/mfm/media/${encodeURIComponent(id)}/content` };
+  }
+
+  /** The file's bytes, for the local development driver (see `url`). */
+  async content(id: string): Promise<{ content: Buffer; mimeType: string }> {
+    const item = await this.get(id);
+    const { content } = await this.files.getContent({ id: item.fileId });
+    return { content, mimeType: item.mimeType };
   }
 
   async update(id: string, body: UpdateMediaBody, actorId: string): Promise<MediaItem> {

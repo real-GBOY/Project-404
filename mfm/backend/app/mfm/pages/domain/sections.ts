@@ -20,7 +20,7 @@ const href = z
   .string()
   .trim()
   .max(500)
-  .refine((v) => /^(https:\/\/|mailto:|tel:|\/(?!\/))/i.test(v), "Use an https:// link, mailto:, tel: or a /path");
+  .refine((v) => /^(https:\/\/|mailto:|tel:|\/(?![/\\]))/i.test(v), "Use an https:// link, mailto:, tel: or a /path");
 /** The article editor's ProseMirror/TipTap document. Rendering sanitizes it; here we check the shape. */
 const richDoc = z.object({ type: z.literal("doc"), content: z.array(z.unknown()).max(500) });
 const cta = z.object({ label: text(60), href }).optional();

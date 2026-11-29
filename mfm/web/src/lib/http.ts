@@ -148,9 +148,11 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
 /** Upload raw bytes to a presigned target (R2 in production, Core's local driver in development). */
 export async function putBytes(upload: { url: string; method?: string; headers?: Record<string, string> }, file: File, onProgress?: (pct: number) => void): Promise<void> {
   const sameOrigin = upload.url.startsWith("/");
+  // Core's local driver returns a target relative to the API root ("/files/…/bytes").
+  const target = sameOrigin && !upload.url.startsWith("/api/") ? `/api${upload.url}` : upload.url;
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open(upload.method ?? "PUT", upload.url);
+    xhr.open(upload.method ?? "PUT", target);
     for (const [k, v] of Object.entries(upload.headers ?? {})) xhr.setRequestHeader(k, v);
     // Core's local development driver uploads through the API itself, which needs the bearer token.
     if (sameOrigin && current) xhr.setRequestHeader("authorization", `Bearer ${current.accessToken}`);

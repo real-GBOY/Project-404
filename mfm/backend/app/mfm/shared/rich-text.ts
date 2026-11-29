@@ -32,7 +32,7 @@ const ATTRS: Record<string, string[]> = {
   tableCell: ["colspan", "rowspan"],
   tableHeader: ["colspan", "rowspan"],
 };
-const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i;
+const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/(?![/\\])|#)/i; // `/\x` is treated like `//x` by browsers
 const MAX_NODES = 5000;
 
 type Issue = { path: (string | number)[]; message: string };

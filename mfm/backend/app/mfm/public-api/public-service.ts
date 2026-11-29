@@ -27,6 +27,20 @@ export const listArticlesQuery = z
   })
   .strict();
 export type ListArticlesQuery = z.infer<typeof listArticlesQuery>;
+export const searchQuery = z
+  .object({
+    q: z.string().trim().min(2, "Type at least 2 characters").max(100),
+    locale: localeSchema.optional(),
+    page: z.coerce.number().int().min(1).max(100).default(1),
+    pageSize: z.coerce.number().int().min(1).max(30).default(10),
+  })
+  .strict();
+export type SearchQuery = z.infer<typeof searchQuery>;
+
+/** Returned instead of content when a slug moved: the API answers 301 to the current one. */
+export interface Moved {
+  movedTo: { locale: Locale; slug: string };
+}
 
 export interface PublicMedia {
   id: string;
@@ -159,7 +173,11 @@ export class PublicService {
       const parsed = slugParam.safeParse(slug);
       const a = parsed.success ? await this.repo.articleBySlug(locale, parsed.data) : null;
       const l = a?.snapshot.locales[locale];
-      if (!a || !l) throw NotFound("mfm.public.article_not_found", "This article does not exist.");
+      if (!a || !l) {
+        const moved = parsed.success ? await this.formerArticle(locale, parsed.data) : null;
+        if (moved) return moved;
+        throw NotFound("mfm.public.article_not_found", "This article does not exist.");
+      }
       const tax = await this.taxonomy();
       const media = await this.mediaMap(site, origin, locale, [a.snapshot.featuredMediaId, l.ogMediaId, ...mediaIdsIn(l.body)]);
       const authors = await this.repo.authorNames([a.snapshot.authorId]);
@@ -173,6 +191,25 @@ export class PublicService {
         media: Object.fromEntries(mediaIdsIn(l.body).flatMap((id) => (media.has(id) ? [[id, media.get(id)]] : []))),
       };
     });
+  }
+
+  /** Search live articles (title, excerpt, body text) in one locale. */
+  search(site: string, q: SearchQuery, origin: RequestOrigin) {
+    return this.inSite(site, async () => {
+      const { locale } = await this.localeOr(q.locale);
+      const res = await this.repo.searchArticles(locale, q.q, q.page, q.pageSize);
+      const tax = await this.taxonomy();
+      const media = await this.mediaMap(site, origin, locale, res.items.map((a) => a.snapshot.featuredMediaId));
+      return { q: q.q, locale, items: res.items.map((a) => this.summary(a, locale, tax, media)), page: q.page, pageSize: q.pageSize, total: res.total };
+    });
+  }
+
+  private async formerArticle(locale: Locale, slug: string): Promise<Moved | null> {
+    const id = await this.repo.articleIdByFormerSlug(locale, slug);
+    if (!id) return null;
+    const [current] = await this.repo.articlesByIds([id]);
+    const slugNow = current?.snapshot.locales[locale]?.slug;
+    return slugNow && slugNow !== slug ? { movedTo: { locale, slug: slugNow } } : null;
   }
 
   // ─── Pages ─────────────────────────────────────────────────────────────
@@ -196,7 +233,13 @@ export class PublicService {
       const parsed = slugParam.safeParse(keyOrSlug);
       const p = parsed.success ? await this.repo.pageByKeyOrSlug(locale, parsed.data) : null;
       const l = p?.snapshot.locales[locale];
-      if (!p || !l) throw NotFound("mfm.public.page_not_found", "This page does not exist.");
+      if (!p || !l) {
+        const formerId = parsed.success ? await this.repo.pageIdByFormerSlug(locale, parsed.data) : null;
+        const current = formerId ? await this.repo.livePageById(formerId) : null;
+        const slugNow = current?.snapshot.locales[locale]?.slug;
+        if (slugNow && slugNow !== parsed.data) return { movedTo: { locale, slug: slugNow } } satisfies Moved;
+        throw NotFound("mfm.public.page_not_found", "This page does not exist.");
+      }
       const sections = p.snapshot.sections
         .filter((s) => s.visible)
         .sort((a, b) => a.position - b.position)

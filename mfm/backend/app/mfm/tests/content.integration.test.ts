@@ -134,6 +134,11 @@ suite("pages, taxonomy and media", () => {
     expect(listed.items.map((m) => m.id)).toContain(img);
   });
 
+  it("points locally stored media at MFM's own content route (Core's local URL has no route)", async () => {
+    const img = await addMedia(editor);
+    expect(await as(editor, org, () => media().url(img))).toEqual({ url: `/api/mfm/media/${img}/content` });
+  });
+
   it("rejects references to media that does not exist", async () => {
     await expect(
       as(author, org, () => articles().create({ internalTitle: "Ghost image", featuredMediaId: "med_doesnotexist", locales: { en: { title: "Ghost image" } } }, author)),

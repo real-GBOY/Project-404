@@ -234,4 +234,52 @@ suite("public content API: published snapshots only", () => {
     expect((await call(`/api/public/mfm/${site}/articles?locale=fr`)).statusCode).toBe(400);
     expect((await call(`/api/public/mfm/${site}/articles?pageSize=500`)).statusCode).toBe(400);
   });
+  it("searches live articles by title, excerpt and body text, never drafts, with literal % and _", async () => {
+    const live = await as(author, org, () =>
+      articles().create({ internalTitle: "s1", locales: { en: { title: "Crisis communication playbook", excerpt: "When a story breaks", body: doc("Hold a press briefing within the hour.") } } }, author),
+    );
+    await publishArticle(live.id);
+    await as(author, org, () => articles().create({ internalTitle: "s2", locales: { en: { title: "Crisis draft secret", body: doc("briefing") } } }, author));
+
+    const byTitle = await json(`/api/public/mfm/${site}/search?q=crisis&locale=en`);
+    expect(byTitle.status).toBe(200);
+    expect(byTitle.body.items.map((i: { slug: string }) => i.slug)).toEqual(["crisis-communication-playbook"]);
+    expect((await json(`/api/public/mfm/${site}/search?q=story%20breaks&locale=en`)).body.total).toBe(1);
+    expect((await json(`/api/public/mfm/${site}/search?q=press%20BRIEFING&locale=en`)).body.total).toBe(1);
+    // JSON structure words are not searchable text.
+    expect((await json(`/api/public/mfm/${site}/search?q=paragraph&locale=en`)).body.total).toBe(0);
+    // Wildcards are literal.
+    expect((await json(`/api/public/mfm/${site}/search?q=%25%25&locale=en`)).body.total).toBe(0);
+    expect((await json(`/api/public/mfm/${site}/search?q=__&locale=en`)).body.total).toBe(0);
+    // The draft never appears; too-short queries are a 400.
+    expect((await json(`/api/public/mfm/${site}/search?q=secret&locale=en`)).body.total).toBe(0);
+    expect((await call(`/api/public/mfm/${site}/search?q=a&locale=en`)).statusCode).toBe(400);
+    // Not published in Arabic → no Arabic results.
+    expect((await json(`/api/public/mfm/${site}/search?q=crisis&locale=ar`)).body.total).toBe(0);
+  });
+
+  it("redirects an article's old slug to its current one after a re-publish (301)", async () => {
+    const a = await as(author, org, () => articles().create({ internalTitle: "r1", locales: { en: { title: "Old headline", body: doc("Body") } } }, author));
+    await publishArticle(a.id);
+    expect((await json(`/api/public/mfm/${site}/articles/old-headline?locale=en`)).status).toBe(200);
+
+    // Rename the slug in the working copy: until it is re-published, the old URL still serves.
+    await as(managing, org, () => articles().update(a.id, { locales: { en: { title: "New headline", slug: "new-headline", body: doc("Body") } } }, managing));
+    expect((await json(`/api/public/mfm/${site}/articles/old-headline?locale=en`)).status).toBe(200);
+    expect((await json(`/api/public/mfm/${site}/articles/new-headline?locale=en`)).status).toBe(404);
+
+    // Editing a live article sends its working copy back to draft; it goes through review again.
+    // Re-publish: the new slug is live and the old one answers 301.
+    await publishArticle(a.id);
+    expect((await json(`/api/public/mfm/${site}/articles/new-headline?locale=en`)).status).toBe(200);
+    const moved = await call(`/api/public/mfm/${site}/articles/old-headline?locale=en`);
+    expect(moved.statusCode).toBe(301);
+    expect(moved.headers.location).toBe(`/api/public/mfm/${site}/articles/new-headline?locale=en`);
+    expect(moved.json()).toEqual({ movedTo: { locale: "en", slug: "new-headline" } });
+
+    // Unpublished: the old slug no longer redirects anywhere.
+    await as(managing, org, () => articles().transition(a.id, "unpublish", {}, managing));
+    expect((await call(`/api/public/mfm/${site}/articles/old-headline?locale=en`)).statusCode).toBe(404);
+  });
 });
+

@@ -17,6 +17,7 @@ const email = z.string().trim().toLowerCase().email().max(254);
 export const signInSchema = z.object({ email, password: z.string().min(1).max(200), organizationId: z.string().min(1).max(64).optional() }).strict();
 export const switchOrgSchema = z.object({ organizationId: z.string().min(1).max(64).optional() }).strict();
 export const forgotSchema = z.object({ email }).strict();
+export const verifyEmailSchema = z.object({ token: z.string().min(10).max(500) }).strict();
 export const resetSchema = z.object({ token: z.string().min(10).max(500), password: z.string().min(10).max(200) }).strict();
 export type SignInBody = z.infer<typeof signInSchema>;
 
@@ -133,6 +134,12 @@ export class SessionService {
   async resetPassword(token: string, password: string, ip: string | null): Promise<void> {
     await this.limiter.enforce([{ rule: RULES.resetByIp, subject: ip }]);
     await this.identity.resetPassword(token, password);
+  }
+
+  /** The link in Core's verification email (`/verify-email?token=…`) lands on the dashboard, which calls this. */
+  async verifyEmail(token: string, ip: string | null): Promise<void> {
+    await this.limiter.enforce([{ rule: RULES.resetByIp, subject: ip }]);
+    await this.identity.verifyEmail(token);
   }
 
   private mayOpenWorkspace(perms: string[]): boolean {

@@ -104,6 +104,69 @@ export class PublicRepository {
     return row ? toLiveArticle(row) : null;
   }
 
+  /**
+   * Old-slug redirects: the live article that USED this slug in an earlier published revision.
+   * Links shared before a slug change keep working (the API answers 301 to the current slug).
+   */
+  async articleIdByFormerSlug(locale: Locale, slug: string): Promise<string | null> {
+    const row = await mfmDb()
+      .selectFrom("mfm_article_revisions as r")
+      .innerJoin("mfm_articles as a", "a.id", "r.article_id")
+      .select("a.id")
+      .where("a.deleted_at", "is", null)
+      .where("a.published_revision_id", "is not", null)
+      .where("r.reason", "=", "publish")
+      .where(sql<boolean>`r.snapshot -> 'locales' -> ${locale} ->> 'slug' = ${slug}`)
+      .orderBy("r.created_at", "desc")
+      .limit(1)
+      .executeTakeFirst();
+    return row?.id ?? null;
+  }
+
+  async pageIdByFormerSlug(locale: Locale, slug: string): Promise<string | null> {
+    const row = await mfmDb()
+      .selectFrom("mfm_page_revisions as r")
+      .innerJoin("mfm_pages as p", "p.id", "r.page_id")
+      .select("p.id")
+      .where("p.deleted_at", "is", null)
+      .where("p.published_revision_id", "is not", null)
+      .where("r.reason", "=", "publish")
+      .where(sql<boolean>`r.snapshot -> 'locales' -> ${locale} ->> 'slug' = ${slug}`)
+      .orderBy("r.created_at", "desc")
+      .limit(1)
+      .executeTakeFirst();
+    return row?.id ?? null;
+  }
+
+  async livePageById(id: string): Promise<LivePage | null> {
+    const row = await this.livePages().where("p.id", "=", id).select(["p.id", "p.published_at", "r.created_at", "r.snapshot"]).executeTakeFirst();
+    return row ? toLivePage(row) : null;
+  }
+
+  /**
+   * Search live articles in one locale: title, excerpt and the body's text (every `text` value in
+   * the rich-text JSON, so node names like "paragraph" never match). Case-insensitive substring;
+   * `%`, `_` and `\` in the query are matched literally. Title matches rank first.
+   */
+  async searchArticles(locale: Locale, q: string, page: number, pageSize: number): Promise<{ items: LiveArticle[]; total: number }> {
+    const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const loc = sql`r.snapshot -> 'locales' -> ${locale}`;
+    const title = sql<boolean>`(${loc} ->> 'title') ilike ${pattern}`;
+    const match = sql<boolean>`(${title} or coalesce(${loc} ->> 'excerpt', '') ilike ${pattern} or jsonb_path_query_array(coalesce(${loc} -> 'body', '{}'::jsonb), 'lax $.**.text')::text ilike ${pattern})`;
+    const base = this.liveArticles().where(sql<boolean>`(${loc}) is not null`).where(match);
+    const [rows, total] = await Promise.all([
+      base
+        .select(["a.id", "a.published_at", "r.created_at", "r.snapshot"])
+        .orderBy(sql`case when ${title} then 0 else 1 end`)
+        .orderBy("a.published_at", "desc")
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .execute(),
+      base.select((eb) => eb.fn.countAll<string>().as("n")).executeTakeFirstOrThrow(),
+    ]);
+    return { items: rows.map(toLiveArticle), total: Number(total.n) };
+  }
+
   /** Live articles by id (case-study sections), in the given order, skipping any that are not live. */
   async articlesByIds(ids: string[]): Promise<LiveArticle[]> {
     if (!ids.length) return [];
