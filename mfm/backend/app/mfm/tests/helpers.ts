@@ -1,0 +1,54 @@
+import { Test, type TestingModule } from "@nestjs/testing";
+import { AppModule } from "@mfm/app.module.js";
+import { AppSeedService } from "@mfm/seed.js";
+import { REQUIRE_EMAIL_VERIFICATION, WORKER_AUTOSTART } from "@core/kernel/tokens.js";
+import { applyTestConfig, asSystem, asUser, get, hasTestDb, resetSchema, TEST_DATABASE_URL } from "@core/tests/helpers.js";
+import { IdentityService } from "@core/identity/application/identity-service.js";
+import { OrganizationService } from "@core/organizations/application/organization-service.js";
+import { RbacService } from "@core/rbac/application/rbac-service.js";
+import { migrateToLatest } from "../../../scripts/migrate.js";
+
+export { asSystem, asUser, get, hasTestDb };
+
+/**
+ * Boots the whole MFM app for an integration test: resets and migrates MFM's own schema (Core
+ * baseline + mfm migration) on the throwaway database in AURIC_TEST_DATABASE_URL, then runs the
+ * layered seed (Core RBAC + MFM permissions/roles). Mirrors Atlas's createRealestateTestApp.
+ * Point AURIC_TEST_DATABASE_URL at an MFM-only database (e.g. mfm_test): the schema is dropped.
+ */
+export async function createMfmTestApp(): Promise<TestingModule> {
+  applyTestConfig();
+  await resetSchema();
+  await migrateToLatest(TEST_DATABASE_URL);
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(WORKER_AUTOSTART)
+    .useValue(false)
+    .overrideProvider(REQUIRE_EMAIL_VERIFICATION)
+    .useValue(false)
+    .compile();
+  await moduleRef.init();
+  await get<AppSeedService>(moduleRef, AppSeedService).seed();
+  return moduleRef;
+}
+
+export interface SeededOrg {
+  orgId: string;
+  ownerId: string;
+}
+
+let seq = 0;
+
+/** Register a user, create their organization and make them the MFM workspace owner. */
+export async function seedOrg(app: TestingModule, name: string): Promise<SeededOrg> {
+  const identity = get<IdentityService>(app, IdentityService);
+  const orgs = get<OrganizationService>(app, OrganizationService);
+  const rbac = get<RbacService>(app, RbacService);
+  const owner = await identity.register({
+    email: `owner+${Date.now()}-${seq++}@mfm.test`,
+    password: "correct horse battery staple",
+    displayName: "Workspace Owner",
+  });
+  const org = await orgs.createOrganization({ name, createdBy: owner.id });
+  await asSystem(() => rbac.assignRole(owner.id, "mfm_owner", owner.id, org.id));
+  return { orgId: org.id, ownerId: owner.id };
+}

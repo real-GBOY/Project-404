@@ -1,0 +1,259 @@
+// app/mfm: website CMS tables. These models MIRROR the hand-written SQL in
+// ../migrations/20261201120000_mfm_workspace for the Prisma -> Kysely type generator only.
+// Constraints, composite FKs, triggers and RLS live in that SQL, not here.
+
+model mfm_categories {
+  id              String    @id
+  organization_id String
+  media_id        String?
+  position        Int       @default(0)
+  created_by      String
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at      DateTime? @db.Timestamptz(6)
+
+  @@unique([organization_id, id])
+  @@map("mfm_categories")
+}
+
+model mfm_category_locales {
+  organization_id String
+  category_id     String
+  locale          String
+  name            String
+  slug            String
+  description     String?
+  seo_title       String?
+  seo_description String?
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([category_id, locale])
+  @@unique([organization_id, locale, slug])
+  @@map("mfm_category_locales")
+}
+
+model mfm_tags {
+  id              String    @id
+  organization_id String
+  created_by      String
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at      DateTime? @db.Timestamptz(6)
+
+  @@unique([organization_id, id])
+  @@map("mfm_tags")
+}
+
+model mfm_tag_locales {
+  organization_id String
+  tag_id          String
+  locale          String
+  name            String
+  slug            String
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([tag_id, locale])
+  @@unique([organization_id, locale, slug])
+  @@map("mfm_tag_locales")
+}
+
+model mfm_media {
+  id              String    @id
+  organization_id String
+  file_id         String    @unique
+  kind            String
+  mime_type       String
+  byte_size       BigInt
+  width           Int?
+  height          Int?
+  alt_en          String?
+  alt_ar          String?
+  caption_en      String?
+  caption_ar      String?
+  attribution     String?
+  folder          String    @default("")
+  uploaded_by     String
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at      DateTime? @db.Timestamptz(6)
+
+  @@unique([organization_id, id])
+  @@map("mfm_media")
+}
+
+model mfm_media_usages {
+  organization_id String
+  media_id        String
+  owner_type      String
+  owner_id        String
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([media_id, owner_type, owner_id])
+  @@map("mfm_media_usages")
+}
+
+model mfm_articles {
+  id                    String    @id
+  organization_id       String
+  internal_title        String
+  status                String    @default("draft")
+  author_id             String
+  category_id           String?
+  featured_media_id     String?
+  featured              Boolean   @default(false)
+  scheduled_at          DateTime? @db.Timestamptz(6)
+  published_at          DateTime? @db.Timestamptz(6)
+  published_revision_id String?
+  revision_count        Int       @default(0)
+  created_by            String
+  updated_by            String
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at            DateTime? @db.Timestamptz(6)
+
+  @@unique([organization_id, id])
+  @@map("mfm_articles")
+}
+
+model mfm_article_locales {
+  organization_id String
+  article_id      String
+  locale          String
+  title           String
+  slug            String
+  excerpt         String?
+  body            Json     @default("{\"type\":\"doc\",\"content\":[]}")
+  reading_minutes Int      @default(0)
+  seo_title       String?
+  seo_description String?
+  og_title        String?
+  og_description  String?
+  og_media_id     String?
+  canonical_url   String?
+  robots          String   @default("index,follow")
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([article_id, locale])
+  @@unique([organization_id, locale, slug])
+  @@map("mfm_article_locales")
+}
+
+model mfm_article_tags {
+  organization_id String
+  article_id      String
+  tag_id          String
+
+  @@id([article_id, tag_id])
+  @@map("mfm_article_tags")
+}
+
+model mfm_article_revisions {
+  id              String   @id
+  organization_id String
+  article_id      String
+  number          Int
+  reason          String
+  snapshot        Json
+  editor_id       String
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([organization_id, id])
+  @@unique([article_id, number])
+  @@map("mfm_article_revisions")
+}
+
+model mfm_article_transitions {
+  id              String   @id
+  organization_id String
+  article_id      String
+  from_status     String
+  to_status       String
+  actor_id        String?
+  note            String?
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("mfm_article_transitions")
+}
+
+model mfm_pages {
+  id                    String    @id
+  organization_id       String
+  key                   String
+  internal_title        String
+  status                String    @default("draft")
+  scheduled_at          DateTime? @db.Timestamptz(6)
+  published_at          DateTime? @db.Timestamptz(6)
+  published_revision_id String?
+  revision_count        Int       @default(0)
+  created_by            String
+  updated_by            String
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @default(now()) @db.Timestamptz(6)
+  deleted_at            DateTime? @db.Timestamptz(6)
+
+  @@unique([organization_id, id])
+  @@unique([organization_id, key])
+  @@map("mfm_pages")
+}
+
+model mfm_page_locales {
+  organization_id String
+  page_id         String
+  locale          String
+  title           String
+  slug            String
+  seo_title       String?
+  seo_description String?
+  og_title        String?
+  og_description  String?
+  og_media_id     String?
+  canonical_url   String?
+  robots          String   @default("index,follow")
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([page_id, locale])
+  @@unique([organization_id, locale, slug])
+  @@map("mfm_page_locales")
+}
+
+model mfm_page_sections {
+  id              String   @id
+  organization_id String
+  page_id         String
+  type            String
+  position        Int
+  visible         Boolean  @default(true)
+  variant         String   @default("default")
+  content         Json     @default("{}")
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([page_id, position])
+  @@map("mfm_page_sections")
+}
+
+model mfm_page_revisions {
+  id              String   @id
+  organization_id String
+  page_id         String
+  number          Int
+  reason          String
+  snapshot        Json
+  editor_id       String
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([organization_id, id])
+  @@unique([page_id, number])
+  @@map("mfm_page_revisions")
+}
+
+model mfm_settings {
+  organization_id String   @id
+  default_locale  String   @default("en")
+  site_url        String?
+  settings        Json     @default("{}")
+  updated_by      String?
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("mfm_settings")
+}
