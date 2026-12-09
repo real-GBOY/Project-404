@@ -7,6 +7,13 @@ export type WorkspaceIdPrefix =
   | "wms" // milestone
   | "wup" // update
   | "wcl" // company (registry row)
-  | "wiv"; // invitation
+  | "wiv" // invitation
+  | "wtk" // task
+  | "wtc" // task comment
+  | "wfl" // project file
+  | "wdl" // deliverable
+  | "wdv" // deliverable version
+  | "wdf" // deliverable feedback
+  | "wrq"; // client request
 
 export const workspaceId = (prefix: WorkspaceIdPrefix): string => createPrefixedId(prefix);

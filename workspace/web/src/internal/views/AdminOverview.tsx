@@ -7,7 +7,10 @@ import type { ProjectSummary } from '../../lib/types';
 type Overview = {
   companies: number;
   teamMembers: number;
-  projects: { planning: number; inProgress: number; onHold: number; completed: number };
+  projects: { planning: number; inProgress: number; onHold: number; completed: number; archived?: number };
+  tasks?: { open: number; inReview: number; completed: number };
+  openRequests?: number;
+  pendingInvitations?: number;
   averageProgress: number;
   upcomingMilestones: { id: string; title: string; dueOn: string; projectId: string; projectName: string }[];
   latestUpdates: { id: string; title: string; createdAt: string; projectId: string; projectName: string; authorName: string; visibleToClient: boolean }[];
@@ -42,6 +45,12 @@ export default function AdminOverview() {
           <Tile label="Active projects" icon="projects" href="#/projects"><CountUp value={d.projects.planning + d.projects.inProgress} pad={2} className="num text-[56px] text-gold" /></Tile>
           <Tile label="Team" icon="team" href="#/team"><CountUp value={d.teamMembers} pad={2} className="num text-[56px]" /></Tile>
           <Tile label="Average progress" icon="sun" href="#/projects"><ProgressRing value={d.averageProgress} size={86} /></Tile>
+        </div>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <Tile label="Open tasks" icon="tasks" href="#/tasks"><CountUp value={d.tasks?.open ?? 0} pad={2} className="num text-[44px]" /></Tile>
+          <Tile label="Waiting for review" icon="check" href="#/tasks"><CountUp value={d.tasks?.inReview ?? 0} pad={2} className="num text-[44px] text-gold" /></Tile>
+          <Tile label="Client requests" icon="requests" href="#/requests"><CountUp value={d.openRequests ?? 0} pad={2} className="num text-[44px]" /></Tile>
+          <Tile label="Pending invitations" icon="mail" href="#/invitations"><CountUp value={d.pendingInvitations ?? 0} pad={2} className="num text-[44px]" /></Tile>
         </div>
 
         <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">

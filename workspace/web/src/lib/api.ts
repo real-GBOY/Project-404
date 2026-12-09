@@ -116,6 +116,59 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   }
 }
 
+/** Upload one file as multipart/form-data (fields first, then the file), renewing the session once if needed. */
+export async function uploadFile<T = unknown>(path: string, file: File, fields: Record<string, string> = {}): Promise<T> {
+  const send = async () => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) if (v) form.append(k, v);
+    form.append('file', file, file.name);
+    const token = readSession()?.accessToken;
+    const res = await fetch(`${BASE}${path}`, { method: 'POST', body: form, headers: token ? { authorization: `Bearer ${token}` } : {} });
+    const text = await res.text();
+    const body = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      const e = (body as { error?: { code?: string; message?: string } } | null)?.error;
+      throw new ApiError(res.status, e?.code ?? 'error', e?.message ?? `Upload failed (${res.status})`);
+    }
+    return body as T;
+  };
+  try {
+    return await send();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401 && readSession() && (await refresh())) return send();
+    throw e;
+  }
+}
+
+/** Download a protected file: fetched with the session, saved through a temporary object URL (no public link). */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const get = async () => {
+    const token = readSession()?.accessToken;
+    const res = await fetch(`${BASE}${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) {
+      const text = await res.text();
+      const e = text ? (JSON.parse(text) as { error?: { code?: string; message?: string } }).error : undefined;
+      throw new ApiError(res.status, e?.code ?? 'error', e?.message ?? `Download failed (${res.status})`);
+    }
+    return res.blob();
+  };
+  let blob: Blob;
+  try {
+    blob = await get();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401 && readSession() && (await refresh())) blob = await get();
+    else throw e;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
 /** Sign in. Returns the session when an organization was resolved, otherwise the memberships to choose from. */
 export async function login(email: string, password: string, organizationId?: string) {
   const r = await raw('/auth/login', {

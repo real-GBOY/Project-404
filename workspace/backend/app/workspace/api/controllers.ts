@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { CurrentUser, RequirePermission } from "@core/http/decorators.js";
 import { JwtAuthGuard } from "@core/http/jwt-auth.guard.js";
@@ -9,7 +9,9 @@ import { PeopleService } from "../clients/people.service.js";
 import { InvitationsService } from "../clients/invitations.service.js";
 import { ProjectsService } from "../projects/projects.service.js";
 import { OverviewService } from "../projects/overview.service.js";
-import { currentOrg } from "../shared/support.js";
+import { can, currentOrg } from "../shared/support.js";
+import { Notifier } from "../shared/notifier.js";
+import { WORKSPACE_ROLES } from "../shared/roles.js";
 import {
   acceptInvitationSchema,
   assignSchema,
@@ -18,6 +20,8 @@ import {
   createProjectSchema,
   invitePersonSchema,
   inviteStaffSchema,
+  managerProjectsSchema,
+  setManagerSchema,
   postUpdateSchema,
   setActiveSchema,
   updateCompanySchema,
@@ -63,6 +67,20 @@ export class OverviewController {
   @Get() @RequirePermission("read", "company")
   get() {
     return this.overview.adminOverview();
+  }
+}
+
+/** Everyone's own dashboard: a project manager's projects and reviews, a team member's tasks, a client's overview. */
+@ApiTags("workspace")
+@ApiBearerAuth("access-token")
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@Controller("workspace/dashboard")
+export class DashboardController {
+  constructor(private readonly overview: OverviewService) {}
+
+  @Get() @RequirePermission("read", "project")
+  get(@CurrentUser() u: Principal) {
+    return this.overview.dashboard(u);
   }
 }
 
@@ -125,9 +143,10 @@ export class CompaniesController {
 export class TeamController {
   constructor(private readonly people: PeopleService) {}
 
+  /** Admins: the whole team with invitation status. Project managers: who they can put on their projects. */
   @Get() @RequirePermission("read", "team")
-  list() {
-    return this.people.listTeam();
+  list(@CurrentUser() u: Principal) {
+    return this.people.listTeam(can(u, "manage:team"));
   }
 
   @Post() @HttpCode(201) @RequirePermission("manage", "team")
@@ -145,6 +164,57 @@ export class TeamController {
   @Post(":userId/invite") @HttpCode(201) @RequirePermission("manage", "team")
   reinvite(@Param("userId") userId: string, @CurrentUser() u: Principal) {
     return this.people.resendInvite(currentOrg(), userId, u.userId);
+  }
+
+  /** Give a project manager projects to manage: a list, or every current project (`{ "all": true }`). */
+  @Post(":userId/projects") @HttpCode(201) @RequirePermission("assign_manager", "project")
+  assignProjects(@Param("userId") userId: string, @Body(ZodBody(managerProjectsSchema)) b: { all: true } | { projectIds: string[] }, @CurrentUser() u: Principal) {
+    return this.people.assignManagerProjects(userId, "all" in b ? "all" : b.projectIds, u.userId);
+  }
+}
+
+/** Workspace settings an admin needs to see: email delivery, the app address, roles and what each may do. */
+@ApiTags("workspace · admin")
+@ApiBearerAuth("access-token")
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@Controller("workspace/settings")
+export class SettingsController {
+  constructor(private readonly notifier: Notifier) {}
+
+  @Get() @RequirePermission("manage", "team")
+  get() {
+    return {
+      emailConfigured: this.notifier.emailConfigured,
+      appUrl: this.notifier.url(""),
+      roles: WORKSPACE_ROLES.map((r) => ({ key: r.key, name: r.name, description: r.description, audience: r.audience, permissions: r.permissionKeys.filter((k) => !k.endsWith(":organization")) })),
+    };
+  }
+}
+
+/** Invitations AURIC has issued: list with status, revoke, resend (admin). */
+@ApiTags("workspace · admin")
+@ApiBearerAuth("access-token")
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@Controller("workspace/team/invitations")
+export class InvitationsAdminController {
+  constructor(
+    private readonly invitations: InvitationsService,
+    private readonly people: PeopleService,
+  ) {}
+
+  @Get() @RequirePermission("manage", "team")
+  list() {
+    return this.invitations.list();
+  }
+
+  @Post(":id/revoke") @HttpCode(200) @RequirePermission("manage", "team")
+  revoke(@Param("id") id: string, @CurrentUser() u: Principal) {
+    return this.invitations.revoke(id, u.userId);
+  }
+
+  @Post(":id/resend") @HttpCode(201) @RequirePermission("manage", "team")
+  resend(@Param("id") id: string, @CurrentUser() u: Principal) {
+    return this.people.resendInvitation(id, u.userId);
   }
 }
 
@@ -182,7 +252,13 @@ export class ProjectsController {
 
   @Delete(":id/team/:userId") @HttpCode(204) @RequirePermission("manage_team", "project")
   async unassign(@Param("id") id: string, @Param("userId") userId: string, @CurrentUser() u: Principal) {
-    await this.projects.unassign(id, userId, u.userId);
+    await this.projects.unassign(id, userId, u);
+  }
+
+  /** Set or clear the project's primary project manager (admin). */
+  @Put(":id/manager") @RequirePermission("assign_manager", "project")
+  setManager(@Param("id") id: string, @Body(ZodBody(setManagerSchema)) b: { managerId: string | null }, @CurrentUser() u: Principal) {
+    return this.projects.setManager(id, b.managerId, u.userId);
   }
 
   @Post(":id/milestones") @HttpCode(201) @RequirePermission("update", "project")
@@ -203,6 +279,20 @@ export class ProjectsController {
   @Post(":id/updates") @HttpCode(201) @RequirePermission("create", "update")
   postUpdate(@Param("id") id: string, @Body(ZodBody(postUpdateSchema)) b: PostUpdateBody, @CurrentUser() u: Principal) {
     return this.projects.postUpdate(id, b, u);
+  }
+}
+
+/** Recent project updates across everything the caller can see. */
+@ApiTags("workspace · projects")
+@ApiBearerAuth("access-token")
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@Controller("workspace/updates")
+export class UpdatesController {
+  constructor(private readonly projects: ProjectsService) {}
+
+  @Get() @RequirePermission("read", "update")
+  list() {
+    return this.projects.listUpdates();
   }
 }
 

@@ -42,9 +42,9 @@ export type workspace_invitations = {
    */
   target_organization_id: string;
   /**
-   * @kyselyType('workspace_admin' | 'team_member' | 'client_user')
+   * @kyselyType('workspace_admin' | 'project_manager' | 'team_member' | 'client_user')
    */
-  role_key: "workspace_admin" | "team_member" | "client_user";
+  role_key: "workspace_admin" | "project_manager" | "team_member" | "client_user";
   email: string;
   /**
    * SHA-256 of the token in the link; the token itself is never stored.
@@ -53,6 +53,14 @@ export type workspace_invitations = {
   expires_at: Timestamp;
   accepted_at: Timestamp | null;
   revoked_at: Timestamp | null;
+  /**
+   * Projects a project manager is given when the invitation is accepted.
+   */
+  project_ids: Generated<string[]>;
+  /**
+   * When the invitation email was handed to the mail transport (null = not emailed; the link was shared by hand).
+   */
+  email_sent_at: Timestamp | null;
   created_by: string;
   created_at: Generated<Timestamp>;
 };
@@ -75,6 +83,10 @@ export type workspace_project_members = {
    * What this person does on the project, e.g. "Lead developer", "Video editor".
    */
   responsibility: string;
+  /**
+   * @kyselyType('manager' | 'member')
+   */
+  project_role: Generated<"manager" | "member">;
   added_by: string;
   created_at: Generated<Timestamp>;
 };
@@ -92,9 +104,9 @@ export type workspace_projects = {
   description: Generated<string>;
   overview: Generated<string>;
   /**
-   * @kyselyType('planning' | 'in_progress' | 'on_hold' | 'completed')
+   * @kyselyType('planning' | 'in_progress' | 'on_hold' | 'completed' | 'archived')
    */
-  status: Generated<"planning" | "in_progress" | "on_hold" | "completed">;
+  status: Generated<"planning" | "in_progress" | "on_hold" | "completed" | "archived">;
   /**
    * 0-100, set by an admin.
    */
@@ -128,11 +140,135 @@ export type workspace_updates = {
   created_at: Generated<Timestamp>;
   updated_at: Generated<Timestamp>;
 };
+export type workspace_tasks = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  title: string;
+  description: Generated<string>;
+  assignee_id: string | null;
+  created_by: string;
+  /**
+   * @kyselyType('low' | 'normal' | 'high' | 'urgent')
+   */
+  priority: Generated<"low" | "normal" | "high" | "urgent">;
+  /**
+   * @kyselyType('todo' | 'in_progress' | 'in_review' | 'revision_needed' | 'completed')
+   */
+  status: Generated<"todo" | "in_progress" | "in_review" | "revision_needed" | "completed">;
+  due_on: Timestamp | null;
+  submitted_at: Timestamp | null;
+  completed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  updated_at: Generated<Timestamp>;
+};
+export type workspace_task_comments = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  task_id: string;
+  author_id: string;
+  /**
+   * @kyselyType('comment' | 'submission' | 'approval' | 'revision_request')
+   */
+  kind: Generated<"comment" | "submission" | "approval" | "revision_request">;
+  body: Generated<string>;
+  file_id: string | null;
+  created_at: Generated<Timestamp>;
+};
+export type workspace_files = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  task_id: string | null;
+  /**
+   * The Core `files` row holding the bytes (kept in the AURIC organization).
+   */
+  core_file_id: string;
+  name: string;
+  content_type: string;
+  byte_size: string | number | bigint;
+  description: Generated<string>;
+  /**
+   * @kyselyType('internal' | 'client' | 'deliverable')
+   */
+  visibility: Generated<"internal" | "client" | "deliverable">;
+  uploaded_by: string;
+  created_at: Generated<Timestamp>;
+};
+export type workspace_deliverables = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  title: string;
+  description: Generated<string>;
+  current_version: Generated<number>;
+  created_by: string;
+  published_at: Timestamp | null;
+  published_by: string | null;
+  created_at: Generated<Timestamp>;
+  updated_at: Generated<Timestamp>;
+};
+export type workspace_deliverable_versions = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  deliverable_id: string;
+  version_no: number;
+  file_id: string | null;
+  link_url: Generated<string>;
+  note: Generated<string>;
+  created_by: string;
+  created_at: Generated<Timestamp>;
+};
+export type workspace_deliverable_feedback = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  deliverable_id: string;
+  version_no: number;
+  author_id: string;
+  /**
+   * @kyselyType('comment' | 'approved' | 'changes_requested')
+   */
+  decision: Generated<"comment" | "approved" | "changes_requested">;
+  body: Generated<string>;
+  created_at: Generated<Timestamp>;
+};
+export type workspace_requests = {
+  id: string;
+  organization_id: string;
+  project_id: string | null;
+  deliverable_id: string | null;
+  /**
+   * @kyselyType('new_service' | 'project' | 'revision')
+   */
+  kind: "new_service" | "project" | "revision";
+  title: string;
+  body: Generated<string>;
+  /**
+   * @kyselyType('submitted' | 'under_review' | 'approved' | 'rejected' | 'converted')
+   */
+  status: Generated<"submitted" | "under_review" | "approved" | "rejected" | "converted">;
+  created_by: string;
+  reviewed_by: string | null;
+  review_note: Generated<string>;
+  task_id: string | null;
+  created_at: Generated<Timestamp>;
+  updated_at: Generated<Timestamp>;
+};
 export type WorkspaceTables = {
   workspace_companies: workspace_companies;
+  workspace_deliverable_feedback: workspace_deliverable_feedback;
+  workspace_deliverable_versions: workspace_deliverable_versions;
+  workspace_deliverables: workspace_deliverables;
+  workspace_files: workspace_files;
   workspace_invitations: workspace_invitations;
   workspace_milestones: workspace_milestones;
   workspace_project_members: workspace_project_members;
   workspace_projects: workspace_projects;
+  workspace_requests: workspace_requests;
+  workspace_task_comments: workspace_task_comments;
+  workspace_tasks: workspace_tasks;
   workspace_updates: workspace_updates;
 };

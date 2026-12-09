@@ -141,7 +141,7 @@ describe.skipIf(!hasWorkspaceTestDb)("AURIC Workspace v2 over HTTP", () => {
     expect(all.json.find((x: Json) => x.id === id.acmeProject)).toMatchObject({ companyName: "Acme", progressPct: 40, status: "in_progress" });
   });
 
-  it("shows team members only their assigned projects, read-only, with updates they can post", async () => {
+  it("shows team members only their assigned projects, read-only, with internal updates they can post", async () => {
     const mine = await call("GET", "/workspace/projects", tok.tom);
     expect(mine.json.map((x: Json) => x.id)).toEqual([id.acmeProject]);
     expect((await call("GET", `/workspace/projects/${id.globexProject}`, tok.tom)).status).toBe(404);
@@ -150,7 +150,10 @@ describe.skipIf(!hasWorkspaceTestDb)("AURIC Workspace v2 over HTTP", () => {
 
     const internal = await call("POST", `/workspace/projects/${id.acmeProject}/updates`, tok.tom, { title: "Hosting note", body: "Staging DB was reset.", visibleToClient: false });
     expect(internal.status, JSON.stringify(internal.json)).toBe(201);
-    const shared = await call("POST", `/workspace/projects/${id.acmeProject}/updates`, tok.tom, { title: "Home page live on staging", body: "Have a look.", visibleToClient: true });
+    // v3: team members cannot share updates with the client; that is for the project's manager or an admin.
+    const refused = await call("POST", `/workspace/projects/${id.acmeProject}/updates`, tok.tom, { title: "Home page live on staging", body: "Have a look.", visibleToClient: true });
+    expect(refused.status).toBe(400);
+    const shared = await call("POST", `/workspace/projects/${id.acmeProject}/updates`, tok.admin, { title: "Home page live on staging", body: "Have a look.", visibleToClient: true });
     expect(shared.status).toBe(201);
     // Not on their projects: the database refuses.
     expect((await call("POST", `/workspace/projects/${id.globexProject}/updates`, tok.tom, { title: "x", body: "y" })).status).toBeGreaterThanOrEqual(400);

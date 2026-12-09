@@ -2,15 +2,16 @@ import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
 import type { UnitOfWork } from "@core/kernel/db/db.js";
 import { readInTenant } from "@core/kernel/db/db.js";
-import { Conflict, NotFound, ValidationError } from "@core/kernel/errors.js";
+import { Conflict, Forbidden, NotFound, ValidationError } from "@core/kernel/errors.js";
 import { AUDIT_LOGGER, UNIT_OF_WORK } from "@core/kernel/tokens.js";
 import type { IAuditLogger } from "@core/contracts/index.js";
 import type { Principal } from "@core/http/principal.js";
 import { workspaceDb } from "../db/executor.js";
 import { workspaceId } from "../shared/ids.js";
 import { camel, can, namesFor, slugify, systemDb } from "../shared/support.js";
+import { Notifier } from "../shared/notifier.js";
 
-export type ProjectStatus = "planning" | "in_progress" | "on_hold" | "completed";
+export type ProjectStatus = "planning" | "in_progress" | "on_hold" | "completed" | "archived";
 type Kind = "video" | "design" | "content" | "website" | "app" | "system" | "strategy" | "other";
 
 export interface ProjectInput {
@@ -23,6 +24,7 @@ export interface ProjectInput {
   progressPct?: number;
   startOn?: string | null;
   dueOn?: string | null;
+  managerId?: string | null;
 }
 
 /**
@@ -38,6 +40,7 @@ export class ProjectsService {
   constructor(
     @Inject(AUDIT_LOGGER) private readonly audit: IAuditLogger,
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    private readonly notifier: Notifier,
   ) {}
 
   // ── Reads ──────────────────────────────────────────────────────────────────
@@ -49,18 +52,19 @@ export class ProjectsService {
       if (!projects.length) return [];
       const ids = projects.map((p) => p.id);
       const [team, milestones, companies] = await Promise.all([
-        db.selectFrom("workspace_project_members").select(["project_id", "user_id", "responsibility"]).where("project_id", "in", ids).execute(),
+        db.selectFrom("workspace_project_members").select(["project_id", "user_id", "responsibility", "project_role"]).where("project_id", "in", ids).execute(),
         db.selectFrom("workspace_milestones").select(["project_id", "title", "due_on", "completed_at"]).where("project_id", "in", ids).orderBy("due_on").execute(),
         this.companyNames(projects.map((p) => p.organization_id)),
       ]);
-      const names = await namesFor(team.map((t) => t.user_id));
+      const names = await namesFor([...team.map((t) => t.user_id), ...projects.map((p) => p.lead_user_id)]);
       return projects.map((p) => {
         const ms = milestones.filter((m) => m.project_id === p.id);
         const next = ms.find((m) => !m.completed_at);
         return {
           ...camel(p),
           companyName: companies.get(p.organization_id) ?? null,
-          team: team.filter((t) => t.project_id === p.id).map((t) => ({ userId: t.user_id, name: names.get(t.user_id)?.name ?? "Team member", responsibility: t.responsibility })),
+          manager: p.lead_user_id ? { userId: p.lead_user_id, name: names.get(p.lead_user_id)?.name ?? "Project manager" } : null,
+          team: team.filter((t) => t.project_id === p.id).map((t) => ({ userId: t.user_id, name: names.get(t.user_id)?.name ?? "Team member", responsibility: t.responsibility, projectRole: t.project_role })),
           milestones: { total: ms.length, done: ms.filter((m) => m.completed_at).length, next: next ? { title: next.title, dueOn: next.due_on } : null },
         };
       });
@@ -83,10 +87,27 @@ export class ProjectsService {
       return {
         ...camel(project),
         companyName: companies.get(project.organization_id) ?? null,
-        team: team.map((t) => ({ userId: t.user_id, name: names.get(t.user_id)?.name ?? "Team member", ...(staffView ? { email: names.get(t.user_id)?.email } : {}), responsibility: t.responsibility })),
+        manager: project.lead_user_id ? { userId: project.lead_user_id, name: names.get(project.lead_user_id)?.name ?? "Project manager" } : null,
+        canManage: staffView && (can(p, "assign_manager:project") || team.some((t) => t.user_id === p.userId && t.project_role === "manager")),
+        team: team.map((t) => ({ userId: t.user_id, name: names.get(t.user_id)?.name ?? "Team member", ...(staffView ? { email: names.get(t.user_id)?.email, projectRole: t.project_role } : {}), responsibility: t.responsibility })),
         milestones: milestones.map(camel),
         updates: updates.map((u) => ({ ...camel(u), authorName: names.get(u.author_id)?.name ?? "AURIC", visibleToClient: u.published_at != null })),
       };
+    });
+  }
+
+  /** Recent updates across the caller's projects (clients: shared ones only, by row-level security). */
+  async listUpdates() {
+    return readInTenant(async () => {
+      const rows = await workspaceDb()
+        .selectFrom("workspace_updates as u")
+        .innerJoin("workspace_projects as p", "p.id", "u.project_id")
+        .select(["u.id", "u.project_id", "u.title", "u.body", "u.author_id", "u.published_at", "u.created_at", "p.name as project_name"])
+        .orderBy("u.created_at", "desc")
+        .limit(100)
+        .execute();
+      const names = await namesFor(rows.map((r) => r.author_id));
+      return rows.map((u) => ({ ...camel(u), authorName: names.get(u.author_id)?.name ?? "AURIC", visibleToClient: u.published_at != null }));
     });
   }
 
@@ -95,7 +116,8 @@ export class ProjectsService {
   async create(input: ProjectInput, actorId: string) {
     const org = await this.companyOrg(input.companyId);
     const slug = slugify(input.name);
-    return this.uow.transaction(async () => {
+    if (input.managerId) await this.requireManagerCandidate(input.managerId);
+    const created = await this.uow.transaction(async () => {
       const dupe = await workspaceDb().selectFrom("workspace_projects").select("id").where("organization_id", "=", org).where("slug", "=", slug).executeTakeFirst();
       if (dupe) throw Conflict("workspace.project_exists", "This company already has a project with that name.");
       const row = await workspaceDb()
@@ -112,13 +134,41 @@ export class ProjectsService {
           progress_pct: input.progressPct ?? 0,
           start_on: input.startOn ?? null,
           due_on: input.dueOn ?? null,
+          lead_user_id: input.managerId ?? null,
           created_by: actorId,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
+      if (input.managerId) await this.upsertManager(row.id, row.organization_id, input.managerId, actorId);
       await this.audit.record({ actorId, action: "workspace.project.created", resourceType: "workspace_project", resourceId: row.id, after: row });
-      return camel(row);
+      return row;
     });
+    if (input.managerId) {
+      await this.notifier.notify([input.managerId], { type: "workspace.project.assigned", title: "New project assigned", body: `You are the project manager of "${created.name}".`, link: `#/projects/${created.id}` }, actorId);
+    }
+    return camel(created);
+  }
+
+  /**
+   * Set (or clear) a project's primary project manager. The new manager joins the team as a manager; the previous
+   * one stays on the team as a member. Admins only (assign_manager:project).
+   */
+  async setManager(projectId: string, managerId: string | null, actorId: string) {
+    if (managerId) await this.requireManagerCandidate(managerId);
+    const p = await this.uow.transaction(async () => {
+      const before = await this.require(projectId);
+      if (before.lead_user_id && before.lead_user_id !== managerId) {
+        await workspaceDb().updateTable("workspace_project_members").set({ project_role: "member" }).where("project_id", "=", projectId).where("user_id", "=", before.lead_user_id).execute();
+      }
+      if (managerId) await this.upsertManager(projectId, before.organization_id, managerId, actorId);
+      const after = await workspaceDb().updateTable("workspace_projects").set({ lead_user_id: managerId }).where("id", "=", projectId).returningAll().executeTakeFirstOrThrow();
+      await this.audit.record({ actorId, action: "workspace.project.manager_set", resourceType: "workspace_project", resourceId: projectId, before: { managerId: before.lead_user_id }, after: { managerId } });
+      return after;
+    });
+    if (managerId) {
+      await this.notifier.notify([managerId], { type: "workspace.project.assigned", title: "New project assigned", body: `You are the project manager of "${p.name}".`, link: `#/projects/${p.id}` }, actorId);
+    }
+    return { projectId, managerId };
   }
 
   async update(id: string, patch: Partial<Omit<ProjectInput, "companyId">>, actorId: string) {
@@ -145,9 +195,9 @@ export class ProjectsService {
 
   async assign(projectId: string, userId: string, responsibility: string, actorId: string) {
     await this.requireActiveStaff(userId);
-    return this.uow.transaction(async () => {
+    const result = await this.uow.transaction(async () => {
       const p = await this.require(projectId);
-      const exists = await workspaceDb().selectFrom("workspace_project_members").select("id").where("project_id", "=", projectId).where("user_id", "=", userId).executeTakeFirst();
+      const exists = await workspaceDb().selectFrom("workspace_project_members").select(["id", "project_role"]).where("project_id", "=", projectId).where("user_id", "=", userId).executeTakeFirst();
       if (exists) {
         await workspaceDb().updateTable("workspace_project_members").set({ responsibility }).where("id", "=", exists.id).execute();
       } else {
@@ -157,12 +207,19 @@ export class ProjectsService {
           .execute();
       }
       await this.audit.record({ actorId, action: "workspace.project.member_assigned", resourceType: "workspace_project", resourceId: projectId, after: { userId, responsibility } });
-      return { userId, responsibility };
+      return { userId, responsibility, added: !exists, projectName: p.name };
     });
+    if (result.added) {
+      await this.notifier.notify([userId], { type: "workspace.project.assigned", title: "Added to a project", body: `You were added to "${result.projectName}" as ${responsibility}.`, link: `#/projects/${projectId}` }, actorId);
+    }
+    return { userId, responsibility };
   }
 
-  async unassign(projectId: string, userId: string, actorId: string) {
+  async unassign(projectId: string, userId: string, p: Principal) {
+    const actorId = p.userId;
     await this.uow.transaction(async () => {
+      const row = await workspaceDb().selectFrom("workspace_project_members").select("project_role").where("project_id", "=", projectId).where("user_id", "=", userId).executeTakeFirst();
+      if (row?.project_role === "manager" && !can(p, "assign_manager:project")) throw Forbidden("workspace.cannot_remove_manager", "Only an administrator can remove a project manager.");
       const r = await workspaceDb().deleteFrom("workspace_project_members").where("project_id", "=", projectId).where("user_id", "=", userId).executeTakeFirst();
       if (Number(r.numDeletedRows) === 0) throw NotFound("workspace.member_not_found", "That person is not on this project.");
       await this.audit.record({ actorId, action: "workspace.project.member_removed", resourceType: "workspace_project", resourceId: projectId, after: { userId } });
@@ -252,6 +309,29 @@ export class ProjectsService {
     const unique = [...new Set(orgIds)];
     const r = await sql<{ id: string; name: string }>`select id, name from organizations where id = any(${unique})`.execute(systemDb());
     return new Map(r.rows.map((o) => [o.id, o.name]));
+  }
+
+  /** A manager row on the project team (insert, or promote an existing member). */
+  private async upsertManager(projectId: string, organizationId: string, userId: string, actorId: string) {
+    await workspaceDb()
+      .insertInto("workspace_project_members")
+      .values({ id: workspaceId("wpm"), organization_id: organizationId, project_id: projectId, user_id: userId, responsibility: "Project manager", project_role: "manager", added_by: actorId })
+      .onConflict((oc) => oc.columns(["project_id", "user_id"]).doUpdateSet({ project_role: "manager" }))
+      .execute();
+  }
+
+  /** A project manager must be an active AURIC staff member holding the project_manager (or admin) role. */
+  private async requireManagerCandidate(userId: string) {
+    const r = await sql<{ ok: boolean }>`
+      select exists(
+        select 1 from user_roles ur
+          join roles r on r.id = ur.role_id
+          join organizations o on o.id = ur.organization_id
+          join users u on u.id = ur.user_id
+         where ur.user_id = ${userId} and r.key in ('project_manager', 'workspace_admin')
+           and o.settings ->> 'workspaceKind' = 'internal' and u.status in ('active', 'pending')
+      ) as ok`.execute(systemDb());
+    if (r.rows[0]?.ok !== true) throw ValidationError("workspace.not_project_manager", "Choose someone with the project manager role.");
   }
 
   /** Only AURIC staff (members of the internal organization, not deactivated) can be put on a project. */

@@ -62,6 +62,11 @@ const PATHS: Record<string, ReactNode> = {
   link: <path d="M8.5 11.5a3 3 0 004.2 0l3-3a3 3 0 00-4.2-4.2l-1 1M11.5 8.5a3 3 0 00-4.2 0l-3 3a3 3 0 004.2 4.2l1-1" />,
   company: <path d="M3 17V5l6-2v14M9 7h8v10M5.5 7.5h1M5.5 10.5h1M5.5 13.5h1M12 10h2M12 13h2M2 17h16" />,
   team: <path d="M7 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM2.5 16a4.5 4.5 0 019 0M13.5 9a2 2 0 100-4M14.5 12a3.5 3.5 0 013 4" />,
+  tasks: <path d="M8 5h9M8 10h9M8 15h9M3 5l1 1 2-2M3 10l1 1 2-2M3 15l1 1 2-2" />,
+  files: <path d="M5 2.5h6.5L15.5 6.5V17.5H5zM11.5 2.5V6.5h4M7.5 10h5M7.5 13h5" />,
+  settings: <path d="M10 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4" />,
+  mail: <path d="M2.5 5h15v10h-15zM2.5 5l7.5 6 7.5-6" />,
+  user: <path d="M10 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM3.5 17.5a6.5 6.5 0 0113 0" />,
 };
 
 export function Icon({ name, size = 18, className = '' }: { name: keyof typeof PATHS | string; size?: number; className?: string }) {

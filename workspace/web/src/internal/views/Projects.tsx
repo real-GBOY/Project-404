@@ -3,7 +3,9 @@ import { Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { RiseItem, Scramble, Stagger, TitleReveal } from '../../components/motion/Motion';
 import { KeyFacts, MilestoneLine, ProgressSun, ProjectCard, TeamList, UpdateList, isStarted } from '../../components/project/ProjectParts';
-import { ErrorNote, Field, Loading, STATUS_OPTIONS, del, patch, post, useAct, useLoad } from '../kit';
+import { ErrorNote, Field, Loading, STATUS_OPTIONS, del, patch, post, put, useAct, useLoad } from '../kit';
+import { TaskList } from './Tasks';
+import { DeliverableList, FilesPage } from './Files';
 import { useInternal } from '../context';
 import type { Company, Person, ProjectDetail, ProjectStatus, ProjectSummary } from '../../lib/types';
 
@@ -50,7 +52,9 @@ export function ProjectList() {
 function NewProject({ onClose }: { onClose: () => void }) {
   const companies = useLoad<Company[]>('/workspace/companies');
   const { act, busy } = useAct();
-  const [f, setF] = useState({ companyId: '', name: '', description: '', kind: 'website', status: 'planning', startOn: '', dueOn: '' });
+  const [f, setF] = useState({ companyId: '', name: '', description: '', kind: 'website', status: 'planning', startOn: '', dueOn: '', managerId: '' });
+  const team = useLoad<Person[]>('/workspace/team');
+  const managers = (team.data ?? []).filter((t) => t.role === 'project_manager' && t.status !== 'disabled');
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   useEffect(() => {
@@ -63,7 +67,7 @@ function NewProject({ onClose }: { onClose: () => void }) {
     let id = '';
     const ok = await act(
       async () => {
-        const r = (await post('/workspace/projects', { ...f, startOn: f.startOn || null, dueOn: f.dueOn || null })) as { id: string };
+        const r = (await post('/workspace/projects', { ...f, startOn: f.startOn || null, dueOn: f.dueOn || null, managerId: f.managerId || null })) as { id: string };
         id = r.id;
       },
       'Project created.',
@@ -97,6 +101,12 @@ function NewProject({ onClose }: { onClose: () => void }) {
             <Field label="Start date"><input type="date" className="field" value={f.startOn} onChange={set('startOn')} /></Field>
             <Field label="Expected completion"><input type="date" className="field" value={f.dueOn} onChange={set('dueOn')} min={f.startOn || undefined} /></Field>
           </div>
+          <Field label="Project manager" hint={managers.length ? 'They manage this project only; you can change it later.' : 'No project managers yet. Invite one from Work Team, or assign later.'}>
+            <Select value={f.managerId} onChange={set('managerId')} placeholder="No project manager yet" aria-label="Project manager">
+              <option value="">No project manager yet</option>
+              {managers.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+            </Select>
+          </Field>
           <button className="btn btn-gold self-start" disabled={busy || !f.companyId || !f.name.trim()}>Create project</button>
         </form>
       )}
@@ -111,8 +121,9 @@ export function ProjectPage({ id }: { id: string }) {
   const { data: p, error, loading, reload } = useLoad<ProjectDetail>(`/workspace/projects/${id}`);
   const { act, busy } = useAct();
   const [editing, setEditing] = useState(false);
-  const canEdit = can('update:project');
-  const canTeam = can('manage_team:project');
+  // Permission says what the role may do; the server also says whether this person manages this project.
+  const canEdit = can('update:project') && (p?.canManage ?? false);
+  const canTeam = can('manage_team:project') && (p?.canManage ?? false);
 
   if (loading && !p) return <Loading what="Loading project" />;
   if (error || !p) return <ErrorNote message={error ?? 'Project not found.'} retry={reload} />;
@@ -129,6 +140,7 @@ export function ProjectPage({ id }: { id: string }) {
           <TitleReveal className="h1" lines={[<>{p.name}<span className="text-gold">.</span></>]} />
           {p.description && <p className="copy max-w-[60ch]">{p.description}</p>}
           <KeyFacts p={p} />
+          <ManagerLine p={p} onChanged={reload} />
           {canEdit && (
             <div className="flex flex-wrap items-center gap-3">
               <div className="w-[190px]">
@@ -172,8 +184,37 @@ export function ProjectPage({ id }: { id: string }) {
           </RiseItem>
         </div>
       </Stagger>
+      <div className="mt-6 flex flex-col gap-6">
+        {can('read:task') && <TaskList projectId={p.id} embedded />}
+        <div className="grid gap-6 xl:grid-cols-2">
+          <FilesPage projectId={p.id} embedded />
+          <DeliverableList projectId={p.id} embedded />
+        </div>
+      </div>
       {editing && <EditProject p={p} onClose={() => setEditing(false)} onSaved={reload} />}
     </>
+  );
+}
+
+/** The project's manager; an admin can choose or change them here. */
+function ManagerLine({ p, onChanged }: { p: ProjectDetail; onChanged: () => void }) {
+  const { can } = useInternal();
+  const admin = can('assign_manager:project');
+  const team = useLoad<Person[]>(admin ? '/workspace/team' : null);
+  const { act, busy } = useAct();
+  const managers = (team.data ?? []).filter((t) => t.role === 'project_manager' && t.status !== 'disabled');
+  if (!admin) return p.manager ? <p className="text-[14px] text-muted">Project manager: <span className="text-cream">{p.manager.name}</span></p> : null;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="lab">Project manager</span>
+      <div className="w-[230px]">
+        <Select value={p.manager?.userId ?? ''} onChange={(e) => void act(() => put(`/workspace/projects/${p.id}/manager`, { managerId: e.target.value || null }), e.target.value ? 'Project manager set.' : 'Project manager removed.', onChanged)} aria-label="Project manager" disabled={busy} placeholder="None">
+          <option value="">None</option>
+          {managers.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+          {p.manager && !managers.some((m) => m.userId === p.manager!.userId) && <option value={p.manager.userId}>{p.manager.name}</option>}
+        </Select>
+      </div>
+    </div>
   );
 }
 

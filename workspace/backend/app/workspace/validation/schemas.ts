@@ -13,15 +13,18 @@ export const createCompanySchema = z.object({
   notes: optionalText(5000).optional(),
 });
 export const updateCompanySchema = createCompanySchema.partial().extend({ status: z.enum(["active", "paused", "archived"]).optional() });
-export const invitePersonSchema = z.object({ name: text(120), email: z.string().trim().email().max(200) });
-export const inviteStaffSchema = invitePersonSchema.extend({ role: z.enum(["workspace_admin", "team_member"]) });
-export const updateStaffSchema = z.object({ role: z.enum(["workspace_admin", "team_member"]).optional(), active: z.boolean().optional() });
+const staffRole = z.enum(["workspace_admin", "project_manager", "team_member"]);
+const expiresInDays = z.number().int().min(1).max(30).optional();
+export const invitePersonSchema = z.object({ name: text(120), email: z.string().trim().email().max(200), expiresInDays });
+export const inviteStaffSchema = invitePersonSchema.extend({ role: staffRole, projectIds: z.array(z.string().min(1)).max(200).optional() });
+export const updateStaffSchema = z.object({ role: staffRole.optional(), active: z.boolean().optional() });
+export const managerProjectsSchema = z.union([z.object({ all: z.literal(true) }), z.object({ projectIds: z.array(z.string().min(1)).min(1).max(500) })]);
 export const setActiveSchema = z.object({ active: z.boolean() });
 export const acceptInvitationSchema = z.object({ password: z.string().min(12).max(200) });
 
 // ── Projects ────────────────────────────────────────────────────────────────
 const kind = z.enum(["video", "design", "content", "website", "app", "system", "strategy", "other"]);
-const status = z.enum(["planning", "in_progress", "on_hold", "completed"]);
+const status = z.enum(["planning", "in_progress", "on_hold", "completed", "archived"]);
 const progress = z.number().int().min(0).max(100);
 export const createProjectSchema = z.object({
   companyId: z.string().min(1),
@@ -33,12 +36,53 @@ export const createProjectSchema = z.object({
   progressPct: progress.optional(),
   startOn: date.nullish(),
   dueOn: date.nullish(),
+  managerId: z.string().min(1).nullish(),
 });
-export const updateProjectSchema = createProjectSchema.omit({ companyId: true }).partial();
+export const updateProjectSchema = createProjectSchema.omit({ companyId: true, managerId: true }).partial();
+export const setManagerSchema = z.object({ managerId: z.string().min(1).nullable() });
 export const assignSchema = z.object({ userId: z.string().min(1), responsibility: text(120) });
 export const createMilestoneSchema = z.object({ title: text(200), dueOn: date });
 export const updateMilestoneSchema = z.object({ title: text(200), dueOn: date, done: z.boolean() }).partial();
 export const postUpdateSchema = z.object({ title: text(200), body: text(10000), visibleToClient: z.boolean().default(false) });
+
+// ── Tasks ───────────────────────────────────────────────────────────────────
+const priority = z.enum(["low", "normal", "high", "urgent"]);
+const taskStatus = z.enum(["todo", "in_progress", "in_review", "revision_needed", "completed"]);
+export const createTaskSchema = z.object({
+  title: text(200),
+  description: optionalText(10000).optional(),
+  assigneeId: z.string().min(1).nullish(),
+  priority: priority.optional(),
+  dueOn: date.nullish(),
+});
+export const updateTaskSchema = createTaskSchema.partial();
+export const taskStatusSchema = z.object({ status: taskStatus });
+export const submitTaskSchema = z.object({ note: optionalText(5000).default("") });
+export const reviewTaskSchema = z.object({ decision: z.enum(["approve", "revise"]), note: optionalText(5000).default("") });
+export const commentSchema = z.object({ body: text(5000) });
+export const taskQuerySchema = z.object({ projectId: z.string().optional(), mine: z.enum(["1", "true"]).optional(), status: taskStatus.optional() });
+
+// ── Files and deliverables ──────────────────────────────────────────────────
+export const fileVisibilitySchema = z.object({ visibility: z.enum(["internal", "client"]) });
+export const fileQuerySchema = z.object({ projectId: z.string().optional(), visibility: z.enum(["internal", "client", "deliverable"]).optional() });
+export const createDeliverableSchema = z.object({ title: text(200), description: optionalText(5000).optional() });
+export const addVersionSchema = z
+  .object({ fileId: z.string().min(1).optional(), linkUrl: z.string().trim().url().max(1000).refine((u) => /^https?:\/\//i.test(u), "Use an http(s) link.").optional(), note: optionalText(2000).optional() })
+  .refine((v) => !!v.fileId || !!v.linkUrl, "Attach a file or a link.");
+export const feedbackSchema = z.object({ decision: z.enum(["comment", "approved", "changes_requested"]), body: optionalText(5000).optional() });
+export const projectQuerySchema = z.object({ projectId: z.string().optional() });
+
+// ── Client requests ─────────────────────────────────────────────────────────
+export const createRequestSchema = z.object({
+  kind: z.enum(["new_service", "project", "revision"]),
+  title: text(200),
+  body: optionalText(10000).optional(),
+  projectId: z.string().min(1).optional(),
+  deliverableId: z.string().min(1).optional(),
+});
+export const reviewRequestSchema = z.object({ status: z.enum(["under_review", "approved", "rejected"]), note: optionalText(2000).optional() });
+export const convertRequestSchema = z.object({ title: text(200).optional(), assigneeId: z.string().min(1).nullish(), priority: priority.optional(), dueOn: date.nullish() });
+export const requestQuerySchema = z.object({ projectId: z.string().optional(), status: z.enum(["submitted", "under_review", "approved", "rejected", "converted"]).optional() });
 
 export type CreateCompanyBody = z.infer<typeof createCompanySchema>;
 export type UpdateCompanyBody = z.infer<typeof updateCompanySchema>;
@@ -48,3 +92,7 @@ export type UpdateStaffBody = z.infer<typeof updateStaffSchema>;
 export type CreateProjectBody = z.infer<typeof createProjectSchema>;
 export type UpdateProjectBody = z.infer<typeof updateProjectSchema>;
 export type PostUpdateBody = z.infer<typeof postUpdateSchema>;
+export type CreateTaskBody = z.infer<typeof createTaskSchema>;
+export type UpdateTaskBody = z.infer<typeof updateTaskSchema>;
+export type CreateRequestBody = z.infer<typeof createRequestSchema>;
+export type ConvertRequestBody = z.infer<typeof convertRequestSchema>;

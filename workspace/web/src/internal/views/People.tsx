@@ -5,12 +5,13 @@ import { inviteLink, type Invite, type Person } from '../../lib/types';
 
 /*
  * People rows shared by a company's users and the AURIC team: status, the activation link while pending, and the
- * account actions. The invitation link is shown and copied here; nothing is emailed (no mail provider is set up).
+ * account actions. The invitation link is always shown and can be copied; it is also emailed when the server has
+ * email delivery set up (the API says which).
  */
 
 export function InviteLink({ invite, name }: { invite: Invite; name?: string }) {
   const toast = useToast();
-  const link = inviteLink(invite.token);
+  const link = invite.link ?? inviteLink(invite.token);
   return (
     <div className="flex flex-col gap-2 rounded-[8px] border border-gold/60 bg-[rgba(212,175,55,.06)] p-4">
       <span className="lab !text-gold">Activation link{name ? ` for ${name}` : ''}</span>
@@ -20,7 +21,9 @@ export function InviteLink({ invite, name }: { invite: Invite; name?: string }) 
           <Icon name="link" size={15} /> Copy
         </button>
       </div>
-      <span className="text-[12px] text-muted">Send it to them yourself. It works once and expires {shortDate(invite.expiresAt)}.</span>
+      <span className="text-[12px] text-muted">
+        {invite.emailSent ? 'Emailed to them too. ' : 'Email delivery is not set up, so send it to them yourself. '}It works once and expires {shortDate(invite.expiresAt)}.
+      </span>
     </div>
   );
 }

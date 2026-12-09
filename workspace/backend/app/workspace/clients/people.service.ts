@@ -11,10 +11,11 @@ import { RbacService } from "@core/rbac/application/rbac-service.js";
 import { workspaceDb } from "../db/executor.js";
 import { workspaceId } from "../shared/ids.js";
 import { camel, currentOrg, systemDb } from "../shared/support.js";
+import { STAFF_ROLES, type StaffRoleKey } from "../shared/roles.js";
 import { AccountsService } from "./accounts.service.js";
 import { InvitationsService } from "./invitations.service.js";
 
-export type StaffRole = "workspace_admin" | "team_member";
+export type StaffRole = StaffRoleKey;
 
 type MemberRow = { user_id: string; email: string; display_name: string | null; status: string; role: string | null; invite_expires: Date | null };
 
@@ -132,9 +133,9 @@ export class PeopleService {
   // ── People at a company ───────────────────────────────────────────────────
 
   /** Create a client user for a company and return their invitation link token. */
-  async inviteCompanyUser(companyId: string, input: { name: string; email: string }, actorId: string) {
+  async inviteCompanyUser(companyId: string, input: { name: string; email: string; expiresInDays?: number }, actorId: string) {
     const c = await this.getCompany(companyId);
-    return this.invitePerson({ ...input, organizationId: c.client_organization_id, role: "client_user" }, actorId);
+    return this.invitePerson({ ...input, organizationId: c.client_organization_id, organizationName: c.name, role: "client_user" }, actorId);
   }
 
   async companyUser(companyId: string, userId: string) {
@@ -154,25 +155,66 @@ export class PeopleService {
 
   // ── The AURIC team ─────────────────────────────────────────────────────────
 
-  listTeam() {
-    return this.members(currentOrg(), null);
+  /**
+   * The AURIC team. Admins (manage:team) get everything, including invitation status; project managers (read:team)
+   * get the people they can put on their projects: name, role and account status only.
+   */
+  async listTeam(full: boolean) {
+    const people = await this.members(currentOrg(), null);
+    const projects = await this.managedProjects(people.map((p) => p.userId));
+    if (full) return people.map((p) => ({ ...p, managedProjects: projects.get(p.userId) ?? [] }));
+    return people.filter((p) => p.status !== "disabled").map((p) => ({ userId: p.userId, name: p.name, role: p.role, status: p.status }));
   }
 
-  async inviteTeamMember(input: { name: string; email: string; role: StaffRole }, actorId: string) {
-    return this.invitePerson({ name: input.name, email: input.email, organizationId: currentOrg(), role: input.role }, actorId);
+  async inviteTeamMember(input: { name: string; email: string; role: StaffRole; projectIds?: string[]; expiresInDays?: number }, actorId: string) {
+    if (input.projectIds?.length && input.role !== "project_manager") throw ValidationError("workspace.projects_for_pm_only", "Only a project manager's invitation can include projects.");
+    if (input.projectIds?.length) await this.requireProjects(input.projectIds);
+    return this.invitePerson({ name: input.name, email: input.email, organizationId: currentOrg(), organizationName: "AURIC Workspace", role: input.role, projectIds: input.projectIds, expiresInDays: input.expiresInDays }, actorId);
+  }
+
+  /**
+   * Make a project manager the manager of these projects, or of every current project (`all`). Future projects
+   * are never added automatically; the admin assigns them as they come.
+   */
+  async assignManagerProjects(userId: string, projectIds: string[] | "all", actorId: string) {
+    const person = (await this.members(currentOrg(), null)).find((m) => m.userId === userId);
+    if (!person) throw NotFound("workspace.user_not_found", "Person not found.");
+    if (person.role !== "project_manager") throw ValidationError("workspace.not_project_manager", "Only project managers can be given projects to manage.");
+    if (person.status === "disabled") throw ValidationError("workspace.account_disabled", "This account is deactivated.");
+    return this.uow.transaction(async () => {
+      let q = workspaceDb().selectFrom("workspace_projects").select(["id", "organization_id", "lead_user_id"]);
+      if (projectIds === "all") q = q.where("status", "!=", "archived");
+      else q = q.where("id", "in", projectIds.length ? projectIds : ["-"]);
+      const projects = await q.execute();
+      if (projectIds !== "all" && projects.length !== new Set(projectIds).size) throw NotFound("workspace.project_not_found", "One of these projects was not found.");
+      for (const p of projects) {
+        await workspaceDb()
+          .insertInto("workspace_project_members")
+          .values({ id: workspaceId("wpm"), organization_id: p.organization_id, project_id: p.id, user_id: userId, responsibility: "Project manager", project_role: "manager", added_by: actorId })
+          .onConflict((oc) => oc.columns(["project_id", "user_id"]).doUpdateSet({ project_role: "manager" }))
+          .execute();
+        if (!p.lead_user_id) await workspaceDb().updateTable("workspace_projects").set({ lead_user_id: userId }).where("id", "=", p.id).execute();
+      }
+      await this.audit.record({ actorId, action: "workspace.project_manager.assigned", resourceType: "user", resourceId: userId, after: { projects: projects.map((p) => p.id) } });
+      return { userId, projects: projects.map((p) => p.id) };
+    });
   }
 
   async setTeamRole(userId: string, role: StaffRole, actorId: string) {
     const auricOrg = currentOrg();
     await this.requireMember(auricOrg, userId);
-    if (role === "team_member" && userId === actorId) throw ValidationError("workspace.own_role", "You cannot remove your own admin role.");
-    const other: StaffRole = role === "workspace_admin" ? "team_member" : "workspace_admin";
+    if (role !== "workspace_admin" && userId === actorId) throw ValidationError("workspace.own_role", "You cannot remove your own admin role.");
     await runAsSystem(async () => {
       await this.rbac.assignRole(userId, role, actorId, auricOrg).catch((e: unknown) => {
         if (!String((e as Error).message).toLowerCase().includes("already")) throw e;
       });
-      await this.rbac.removeRole(userId, other, auricOrg).catch(() => undefined);
+      for (const other of STAFF_ROLES.filter((r) => r !== role)) await this.rbac.removeRole(userId, other, auricOrg).catch(() => undefined);
     });
+    // Someone who stops being a project manager stops managing projects (they stay on those teams as members).
+    if (role === "team_member") {
+      await this.uow.transaction(() => workspaceDb().updateTable("workspace_project_members").set({ project_role: "member" }).where("user_id", "=", userId).where("project_role", "=", "manager").execute());
+    }
+    await this.uow.transaction(() => this.audit.record({ actorId, action: "workspace.team.role_changed", resourceType: "user", resourceId: userId, after: { role } }));
   }
 
   /** Deactivate or reactivate anyone AURIC manages (team members, client users). */
@@ -187,12 +229,25 @@ export class PeopleService {
     if (!member) throw NotFound("workspace.user_not_found", "Person not found.");
     if (member.status !== "pending") throw Conflict("workspace.already_active", "This person has already activated their account.");
     const role = (member.role ?? "client_user") as StaffRole | "client_user";
-    return this.invitations.issue({ userId, email: member.email, targetOrganizationId: organizationId, roleKey: role, auricOrgId: currentOrg() }, actorId);
+    const previous = await readInTenant(() =>
+      workspaceDb().selectFrom("workspace_invitations").select("project_ids").where("user_id", "=", userId).orderBy("created_at", "desc").limit(1).executeTakeFirst(),
+    );
+    const org = (await sql<{ name: string; kind: string | null }>`select name, settings ->> 'workspaceKind' as kind from organizations where id = ${organizationId}`.execute(systemDb())).rows[0];
+    return this.invitations.issue(
+      { userId, email: member.email, name: member.name, targetOrganizationId: organizationId, organizationName: org?.kind === "internal" ? "AURIC Workspace" : org?.name, roleKey: role, auricOrgId: currentOrg(), projectIds: previous?.project_ids ?? [] },
+      actorId,
+    );
+  }
+
+  /** Resend an invitation by its id (from the invitations screen): a fresh link, the old one revoked. */
+  async resendInvitation(invitationId: string, actorId: string) {
+    const inv = await this.invitations.get(invitationId);
+    return this.resendInvite(inv.target_organization_id, inv.user_id, actorId);
   }
 
   // ── Shared ─────────────────────────────────────────────────────────────────
 
-  private async invitePerson(input: { name: string; email: string; organizationId: string; role: StaffRole | "client_user" }, actorId: string) {
+  private async invitePerson(input: { name: string; email: string; organizationId: string; organizationName: string; role: StaffRole | "client_user"; projectIds?: string[]; expiresInDays?: number }, actorId: string) {
     const auricOrg = currentOrg();
     const exists = (await sql<{ id: string }>`select id from users where email_normalized = lower(${input.email})`.execute(systemDb())).rows[0];
     if (exists) throw Conflict("workspace.email_taken", "Someone with this email already has an account.");
@@ -201,7 +256,10 @@ export class PeopleService {
       await this.orgs.addMember({ organizationId: input.organizationId, userId: user.id, actorId });
       await this.rbac.assignRole(user.id, input.role, actorId, input.organizationId);
     });
-    const invite = await this.invitations.issue({ userId: user.id, email: user.email, targetOrganizationId: input.organizationId, roleKey: input.role, auricOrgId: auricOrg }, actorId);
+    const invite = await this.invitations.issue(
+      { userId: user.id, email: user.email, name: input.name, targetOrganizationId: input.organizationId, organizationName: input.organizationName, roleKey: input.role, auricOrgId: auricOrg, projectIds: input.projectIds, ttlDays: input.expiresInDays },
+      actorId,
+    );
     return { userId: user.id, email: user.email, role: input.role, invite };
   }
 
@@ -217,8 +275,8 @@ export class PeopleService {
         select m.user_id, u.email, u.display_name, u.status,
                (select r.key from user_roles ur join roles r on r.id = ur.role_id
                  where ur.user_id = m.user_id and ur.organization_id = m.organization_id
-                   and r.key in ('workspace_admin', 'team_member', 'client_user')
-                 order by case r.key when 'workspace_admin' then 0 else 1 end limit 1) as role,
+                   and r.key in ('workspace_admin', 'project_manager', 'team_member', 'client_user')
+                 order by case r.key when 'workspace_admin' then 0 when 'project_manager' then 1 else 2 end limit 1) as role,
                (select max(i.expires_at) from workspace_invitations i
                  where i.user_id = m.user_id and i.accepted_at is null and i.revoked_at is null) as invite_expires
           from organization_members m
@@ -236,6 +294,28 @@ export class PeopleService {
           inviteExpiresAt: x.invite_expires ? new Date(x.invite_expires).toISOString() : null,
         }));
     }
+  }
+
+  /** Projects each person manages (admin view of the team). */
+  private async managedProjects(userIds: string[]) {
+    const out = new Map<string, { id: string; name: string }[]>();
+    if (!userIds.length) return out;
+    const rows = await readInTenant(() =>
+      workspaceDb()
+        .selectFrom("workspace_project_members as m")
+        .innerJoin("workspace_projects as p", "p.id", "m.project_id")
+        .select(["m.user_id", "p.id", "p.name"])
+        .where("m.project_role", "=", "manager")
+        .where("m.user_id", "in", userIds)
+        .execute(),
+    );
+    for (const r of rows) out.set(r.user_id, [...(out.get(r.user_id) ?? []), { id: r.id, name: r.name }]);
+    return out;
+  }
+
+  private async requireProjects(ids: string[]) {
+    const found = await readInTenant(() => workspaceDb().selectFrom("workspace_projects").select("id").where("id", "in", ids).execute());
+    if (found.length !== new Set(ids).size) throw NotFound("workspace.project_not_found", "One of these projects was not found.");
   }
 
   private async memberCounts(orgIds: string[]) {

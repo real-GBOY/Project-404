@@ -56,6 +56,7 @@ export function useAct() {
 export const post = (path: string, body?: unknown) => api(path, { method: 'POST', ...(body !== undefined ? { body } : {}) });
 export const patch = (path: string, body: unknown) => api(path, { method: 'PATCH', body });
 export const del = (path: string) => api(path, { method: 'DELETE' });
+export const put = (path: string, body: unknown) => api(path, { method: 'PUT', body });
 
 export function Loading({ what = 'Loading' }: { what?: string }) {
   return (
@@ -97,15 +98,17 @@ export function shortDate(v?: string | null) {
 
 export const label = (s: string) => s.replace(/[_-]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-export function StatusPill({ value }: { value: string }) {
-  const tone = ['completed', 'active', 'approved', 'done'].includes(value)
+export function StatusPill({ value, text }: { value: string; text?: string }) {
+  const tone = ['completed', 'active', 'approved', 'done', 'accepted', 'converted', 'published'].includes(value)
     ? 'text-ok'
-    : ['in_progress'].includes(value)
+    : ['in_progress', 'in_review', 'awaiting_feedback', 'under_review', 'submitted'].includes(value)
       ? 'text-gold'
-      : ['on_hold', 'pending', 'paused'].includes(value)
-        ? 'text-cream'
-        : 'text-muted';
-  return <span className={`tag ${tone}`}>{label(value)}</span>;
+      : ['revision_needed', 'changes_requested'].includes(value)
+        ? 'text-[#f08a6c]'
+        : ['on_hold', 'pending', 'paused', 'todo', 'draft'].includes(value)
+          ? 'text-cream'
+          : 'text-muted';
+  return <span className={`tag ${tone}`}>{text ?? label(value)}</span>;
 }
 
 /** Copy text; falls back to selecting nothing if the browser refuses (the caller shows the text anyway). */
@@ -123,4 +126,34 @@ export const STATUS_OPTIONS = [
   ['in_progress', 'In progress'],
   ['on_hold', 'On hold'],
   ['completed', 'Completed'],
+  ['archived', 'Archived'],
 ] as const;
+
+/** A short "3 days ago" / "in 2 days" for timestamps. */
+export function ago(v?: string | null) {
+  if (!v) return '';
+  const s = Math.round((Date.now() - new Date(v).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+  return shortDate(v);
+}
+
+/** Overdue when the date is before today (dates are YYYY-MM-DD). */
+export const overdue = (d?: string | null) => !!d && d.slice(0, 10) < new Date().toISOString().slice(0, 10);
+
+/** Panel wrapper used across screens. */
+export function Panel({ title, aside, children, className = '' }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6 ${className}`}>
+      {(title || aside) && (
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          {title && <h2 className="h3">{title}</h2>}
+          {aside}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}

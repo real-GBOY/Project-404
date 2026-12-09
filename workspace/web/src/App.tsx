@@ -20,7 +20,7 @@ function Gate() {
   const { session, signOut } = useAuth();
   const path = useHashPath();
   const orgId = session?.organizationId ?? null;
-  const [who, setWho] = useState<{ ctx: Ctx; permissions: string[] } | null>(null);
+  const [who, setWho] = useState<{ ctx: Ctx; permissions: string[]; userId: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   const inviting = path[0] === 'invite' && !!path[1];
@@ -31,7 +31,7 @@ function Gate() {
     setWho(null);
     setFailed(false);
     Promise.all([api<Ctx>('/workspace/context'), api<{ permissions: string[] }>('/me')])
-      .then(([ctx, me]) => live && setWho({ ctx, permissions: me.permissions }))
+      .then(([ctx, me]) => live && setWho({ ctx, permissions: me.permissions, userId: session.user.id }))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;
@@ -53,15 +53,16 @@ function Gate() {
       </main>
     );
   }
-  if (!who) {
+  // Never render one person's screens with another person's session (e.g. right after switching accounts).
+  if (!who || who.userId !== session.user.id) {
     return (
       <main className="grid min-h-screen place-items-center">
         <p className="lab" role="status">Opening your workspace…</p>
       </main>
     );
   }
-  if (who.ctx.role === 'client') return <ClientApp key={who.ctx.organizationId} ctx={who.ctx} />;
-  return <InternalApp key={who.ctx.organizationId} ctx={who.ctx} permissions={who.permissions} />;
+  if (who.ctx.role === 'client') return <ClientApp key={`${who.userId}:${who.ctx.organizationId}`} ctx={who.ctx} permissions={who.permissions} />;
+  return <InternalApp key={`${who.userId}:${who.ctx.organizationId}`} ctx={who.ctx} permissions={who.permissions} />;
 }
 
 export default function App() {

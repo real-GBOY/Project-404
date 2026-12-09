@@ -27,7 +27,7 @@ model workspace_invitations {
   user_id                 String
   /// The organization the person joins: AURIC for staff, the company's org for client users.
   target_organization_id  String
-  /// @kyselyType('workspace_admin' | 'team_member' | 'client_user')
+  /// @kyselyType('workspace_admin' | 'project_manager' | 'team_member' | 'client_user')
   role_key                String
   email                   String
   /// SHA-256 of the token in the link; the token itself is never stored.
@@ -35,6 +35,10 @@ model workspace_invitations {
   expires_at              DateTime  @db.Timestamptz(6)
   accepted_at             DateTime? @db.Timestamptz(6)
   revoked_at              DateTime? @db.Timestamptz(6)
+  /// Projects a project manager is given when the invitation is accepted.
+  project_ids             String[]  @default([])
+  /// When the invitation email was handed to the mail transport (null = not emailed; the link was shared by hand).
+  email_sent_at           DateTime? @db.Timestamptz(6)
   created_by              String
   created_at              DateTime  @default(now()) @db.Timestamptz(6)
 }
