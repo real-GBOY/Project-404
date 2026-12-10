@@ -4,7 +4,8 @@ import { ErrorNote, Loading, Panel, StatusPill, ago, copyText, post, shortDate, 
 import { useInternal } from '../context';
 import { api, logout } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { ROLE_LABEL, type InvitationRow, type Notice } from '../../lib/types';
+import { ROLE_LABEL, type Invite, type InvitationRow, type Notice } from '../../lib/types';
+import { InviteLink } from './People';
 
 /* Notifications, invitations (admin), profile and settings (admin). */
 
@@ -81,12 +82,15 @@ export function InvitationsPage() {
   const { act, busy } = useAct();
   const toast = useToast();
   const [filter, setFilter] = useState<InvitationRow['status'] | 'all'>('pending');
+  // The newest link, shown on the page (with its own Copy button) so it is never lost if copying fails.
+  const [fresh, setFresh] = useState<{ name: string; invite: Invite } | null>(null);
   const shown = (data ?? []).filter((i) => filter === 'all' || i.status === filter);
   const resend = (i: InvitationRow) =>
     act(async () => {
-      const r = (await post(`/workspace/team/invitations/${i.id}/resend`)) as { link: string; emailSent: boolean };
-      const copied = await copyText(r.link);
-      toast(r.emailSent ? `New link emailed to ${i.email}.` : copied ? 'New link copied. Send it to them yourself.' : `New link: ${r.link}`);
+      const r = (await post(`/workspace/team/invitations/${i.id}/resend`)) as { link: string; token?: string; expiresAt?: string; emailSent: boolean };
+      setFresh({ name: i.name, invite: { token: r.token ?? '', expiresAt: r.expiresAt ?? '', link: r.link, emailSent: r.emailSent } });
+      if (r.emailSent) toast(`New link emailed to ${i.email}.`);
+      else void copyText(r.link).then((copied) => toast(copied ? 'New link copied. Send it to them yourself.' : 'New link ready below. Copy it and send it to them.'));
     }, 'New invitation made.', reload);
   return (
     <>
@@ -96,6 +100,11 @@ export function InvitationsPage() {
       <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto" role="group" aria-label="Filter invitations">
         {(['pending', 'accepted', 'expired', 'revoked', 'all'] as const).map((s) => <button key={s} className="chip" aria-pressed={filter === s} onClick={() => setFilter(s)}>{s[0]!.toUpperCase() + s.slice(1)} · {(data ?? []).filter((i) => s === 'all' || i.status === s).length}</button>)}
       </div>
+      {fresh && (
+        <div className="mb-6">
+          <InviteLink invite={fresh.invite} name={fresh.name} />
+        </div>
+      )}
       {loading && !data ? <Loading what="Loading invitations" /> : error && !data ? <ErrorNote message={error} retry={reload} /> : !shown.length ? (
         <Empty>No {filter === 'all' ? '' : filter} invitations.</Empty>
       ) : (

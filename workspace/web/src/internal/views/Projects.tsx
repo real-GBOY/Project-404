@@ -50,17 +50,19 @@ export function ProjectList() {
   );
 }
 
-function NewProject({ onClose }: { onClose: () => void }) {
+export function NewProject({ onClose, companyId = '' }: { onClose: () => void; companyId?: string }) {
   const companies = useLoad<Company[]>('/workspace/companies');
   const { act, busy } = useAct();
-  const [f, setF] = useState({ companyId: '', name: '', description: '', kind: 'website', status: 'planning', startOn: '', dueOn: '', managerId: '' });
+  const [f, setF] = useState({ companyId, name: '', description: '', kind: 'website', status: 'planning', startOn: '', dueOn: '', managerId: '' });
   const team = useLoad<Person[]>('/workspace/team');
   const managers = (team.data ?? []).filter((t) => t.role === 'project_manager' && t.status !== 'disabled');
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
 
+  // Pre-choose a company only when there is no doubt (a single active one); otherwise the person picks, so a project
+  // never lands in the wrong client's workspace by default.
   useEffect(() => {
-    const first = companies.data?.find((c) => c.status === 'active');
-    if (first && !f.companyId) setF((p) => ({ ...p, companyId: first.id }));
+    const active = (companies.data ?? []).filter((c) => c.status === 'active');
+    if (active.length === 1 && !f.companyId) setF((p) => ({ ...p, companyId: active[0]!.id }));
   }, [companies.data, f.companyId]);
 
   const submit = async (e: React.FormEvent) => {
@@ -123,6 +125,7 @@ export function ProjectPage({ id }: { id: string }) {
   const projectFiles = useLoad<FileItem[]>(`/workspace/files?projectId=${id}`);
   const { act, busy } = useAct();
   const [editing, setEditing] = useState(false);
+  const [filesKey, setFilesKey] = useState(0);
   const milestoneFiles = useMemo(() => groupByMilestone(projectFiles.data ?? []), [projectFiles.data]);
   // Permission says what the role may do; the server also says whether this person manages this project.
   const canEdit = can('update:project') && (p?.canManage ?? false);
@@ -179,7 +182,11 @@ export function ProjectPage({ id }: { id: string }) {
         <div className="flex flex-col gap-6">
           <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
             <h2 className="h3 mb-4">Team</h2>
-            <TeamList team={p.team} onRemove={canTeam ? (uid) => void act(() => del(`/workspace/projects/${p.id}/team/${uid}`), 'Removed from the project.', reload) : undefined} />
+            <TeamList
+              team={p.team}
+              onRemove={canTeam ? (uid) => void act(() => del(`/workspace/projects/${p.id}/team/${uid}`), 'Removed from the project.', reload) : undefined}
+              canRemove={(t) => t.projectRole !== 'manager' || can('assign_manager:project')}
+            />
             {canTeam && <AssignForm projectId={p.id} taken={p.team.map((t) => t.userId)} onDone={reload} />}
           </RiseItem>
           <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
@@ -192,7 +199,10 @@ export function ProjectPage({ id }: { id: string }) {
               busy={busy}
               onAttach={canEdit && can('upload:project_file') ? (m, file) => {
                 const shared = can('share:project_file') && window.confirm(`Share "${file.name}" with the client?\n\nOK: the client sees it on this milestone.\nCancel: AURIC only.`);
-                void act(() => uploadFile(`/workspace/projects/${p.id}/files`, file, { milestoneId: m.id, visibility: shared ? 'client' : 'internal' }), shared ? 'File shared on the milestone.' : 'File attached (AURIC only).', projectFiles.reload);
+                void act(() => uploadFile(`/workspace/projects/${p.id}/files`, file, { milestoneId: m.id, visibility: shared ? 'client' : 'internal' }), shared ? 'File shared on the milestone.' : 'File attached (AURIC only).', () => {
+                  projectFiles.reload();
+                  setFilesKey((k) => k + 1); // the Files panel below lists it too
+                });
               } : undefined}
             />
             {canEdit && <MilestoneForm projectId={p.id} onDone={reload} />}
@@ -202,7 +212,7 @@ export function ProjectPage({ id }: { id: string }) {
       <div className="mt-6 flex flex-col gap-6">
         {can('read:task') && <TaskList projectId={p.id} embedded />}
         <div className="grid gap-6 xl:grid-cols-2">
-          <FilesPage projectId={p.id} embedded />
+          <FilesPage key={filesKey} projectId={p.id} embedded onChanged={projectFiles.reload} />
           <DeliverableList projectId={p.id} embedded />
         </div>
       </div>

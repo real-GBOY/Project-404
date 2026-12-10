@@ -4,6 +4,7 @@ import { ProgressRing, RiseItem, Scramble, Stagger, TitleReveal } from '../../co
 import { Select } from '../../components/Select';
 import { ErrorNote, Field, Loading, StatusPill, del, patch, post, shortDate, useAct, useLoad, useToast } from '../kit';
 import { InviteForm, PersonRow } from './People';
+import { NewProject } from './Projects';
 import { ApiError } from '../../lib/api';
 import type { Company, CompanyDetail, Invite } from '../../lib/types';
 
@@ -100,6 +101,7 @@ export function CompanyPage({ id }: { id: string }) {
   const { act } = useAct();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
+  const [newProject, setNewProject] = useState(false);
   if (loading && !c) return <Loading what="Loading company" />;
   if (error || !c) return <ErrorNote message={error ?? 'Company not found.'} retry={reload} />;
 
@@ -136,7 +138,7 @@ export function CompanyPage({ id }: { id: string }) {
             </Select>
           </div>
           <button className="btn btn-line" onClick={() => setEditing(true)}><Icon name="edit" size={15} /> Edit</button>
-          <a className="btn btn-gold" href="#/projects"><Icon name="plus" size={15} /> Project</a>
+          <button className="btn btn-gold" onClick={() => setNewProject(true)}><Icon name="plus" size={15} /> Project</button>
         </div>
       </header>
 
@@ -201,6 +203,7 @@ export function CompanyPage({ id }: { id: string }) {
         </div>
       </Stagger>
       {editing && <EditCompany c={c} onClose={() => setEditing(false)} onSaved={reload} />}
+      {newProject && <NewProject companyId={c.id} onClose={() => setNewProject(false)} />}
     </>
   );
 }

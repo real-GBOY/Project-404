@@ -5,7 +5,7 @@ import { RiseItem, Stagger } from '../../components/motion/Motion';
 import { ErrorNote, Field, Loading, Panel, StatusPill, ago, del, overdue, patch, post, shortDate, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
 import { downloadFile, uploadFile } from '../../lib/api';
-import { PRIORITY_LABEL, TASK_STATUS_LABEL, fileSize, type Person, type ProjectSummary, type TaskDetail, type TaskPriority, type TaskStatus, type TaskSummary } from '../../lib/types';
+import { PRIORITY_LABEL, TASK_STATUS_LABEL, fileSize, type Person, type ProjectDetail, type ProjectSummary, type TaskDetail, type TaskPriority, type TaskStatus, type TaskSummary } from '../../lib/types';
 
 /*
  * Tasks. Admins see every task, project managers the tasks on their projects, team members their own (the server
@@ -97,6 +97,9 @@ function NewTask({ projectId, onClose, onDone }: { projectId?: string; onClose: 
   const { act, busy } = useAct();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
   const people = (team.data ?? []).filter((p) => p.status !== 'disabled' && p.role !== 'client_user');
+  // Assigning someone who is not on the project adds them to its team: say so in the list.
+  const project = useLoad<ProjectDetail>(f.projectId ? `/workspace/projects/${f.projectId}` : null);
+  const onTeam = new Set((project.data?.team ?? []).map((t) => t.userId));
   const open = (projects.data ?? []).filter((p) => p.status !== 'archived' && p.status !== 'completed');
 
   return (
@@ -129,7 +132,7 @@ function NewTask({ projectId, onClose, onDone }: { projectId?: string; onClose: 
           <Field label="Assign to">
             <Select value={f.assigneeId} onChange={set('assigneeId')} placeholder="Unassigned" aria-label="Assignee">
               <option value="">Unassigned</option>
-              {people.map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}
+              {people.map((p) => <option key={p.userId} value={p.userId}>{p.name}{project.data && !onTeam.has(p.userId) ? ' · joins the project' : ''}</option>)}
             </Select>
           </Field>
           <Field label="Priority">
@@ -219,7 +222,7 @@ export function TaskPage({ id }: { id: string }) {
                 }}
               >
                 <input className="field" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Write a comment" maxLength={5000} aria-label="Comment" />
-                <button className="btn btn-line" disabled={busy || !comment.trim()}><Icon name="send" size={15} /></button>
+                <button className="btn btn-line" disabled={busy || !comment.trim()} aria-label="Send comment"><Icon name="send" size={15} /></button>
               </form>
             </Panel>
           </RiseItem>

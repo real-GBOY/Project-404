@@ -96,6 +96,8 @@ export type FileItem = {
   uploadedBy?: string;
   uploadedByName: string;
   createdAt: string;
+  /** The server says whether the signed-in person may edit this file. */
+  canEdit?: boolean;
 };
 export type TaskDetail = TaskSummary & {
   description: string;

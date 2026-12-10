@@ -40,7 +40,8 @@ export class FilesService {
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
 
-  async list(filter: { projectId?: string; visibility?: FileVisibility; requestIds?: string[]; milestoneIds?: string[] }) {
+  async list(filter: { projectId?: string; visibility?: FileVisibility; requestIds?: string[]; milestoneIds?: string[] }, p?: Principal) {
+    const editRights = p ? await this.editRights(p) : null;
     return readInTenant(async () => {
       let q = workspaceDb()
         .selectFrom("workspace_files as f")
@@ -52,7 +53,77 @@ export class FilesService {
       if (filter.milestoneIds) q = filter.milestoneIds.length ? q.where("f.milestone_id", "in", filter.milestoneIds) : q.where(sql<boolean>`false`);
       const rows = await q.orderBy("f.created_at", "desc").limit(500).execute();
       const names = await namesFor(rows.map((r) => r.uploaded_by));
-      return rows.map((r) => ({ ...camel(r), byteSize: Number(r.byte_size), uploadedByName: names.get(r.uploaded_by)?.name ?? "AURIC" }));
+      return rows.map((r) => ({
+        ...camel(r),
+        byteSize: Number(r.byte_size),
+        uploadedByName: names.get(r.uploaded_by)?.name ?? "AURIC",
+        ...(editRights && p ? { canEdit: editRights.canEdit(r, p) } : {}),
+      }));
+    });
+  }
+
+  /** Who may edit which file: admins all; a project's manager that project's files; the uploader their internal ones. */
+  private async editRights(p: Principal) {
+    const staff = can(p, "upload:project_file");
+    const admin = can(p, "manage:company");
+    const managed = staff && !admin
+      ? new Set(
+          (await readInTenant(() => workspaceDb().selectFrom("workspace_project_members").select("project_id").where("user_id", "=", p.userId).where("project_role", "=", "manager").execute())).map((r) => r.project_id),
+        )
+      : new Set<string>();
+    return {
+      canEdit: (f: { project_id: string | null; uploaded_by: string; visibility: string; request_id: string | null }, who: Principal) =>
+        staff && (admin || (!!f.project_id && managed.has(f.project_id)) || (f.uploaded_by === who.userId && f.visibility === "internal" && !f.request_id)),
+    };
+  }
+
+  /**
+   * Edit a file: its name, description, who sees it, and which milestone or task of its project it belongs to.
+   * What the file is (its content, project, uploader, request) never changes; the database enforces that too.
+   */
+  async update(id: string, patch: { name?: string; description?: string; visibility?: "internal" | "client"; milestoneId?: string | null; taskId?: string | null }, p: Principal) {
+    return this.uow.transaction(async () => {
+      const db = workspaceDb();
+      const f = await db.selectFrom("workspace_files").selectAll().where("id", "=", id).executeTakeFirst();
+      if (!f) throw NotFound("workspace.file_not_found", "File not found.");
+      const rights = await this.editRights(p);
+      if (!rights.canEdit(f, p)) throw Forbidden("workspace.cannot_edit_file", "You cannot edit this file.");
+      const manager = can(p, "manage:company") || (!!f.project_id && (await managesProject(p, f.project_id)));
+      const set: Partial<{ name: string; description: string; visibility: "internal" | "client"; milestone_id: string | null; task_id: string | null }> = {};
+
+      if (patch.name !== undefined) set.name = cleanName(patch.name, f.name);
+      if (patch.description !== undefined) set.description = patch.description.trim();
+
+      if (patch.visibility !== undefined && patch.visibility !== f.visibility) {
+        if (f.request_id) throw Conflict("workspace.request_file", "Files attached to a request are always shared with the client.");
+        if (f.visibility === "deliverable") throw Conflict("workspace.file_in_deliverable", "This file belongs to a deliverable; publishing the deliverable decides who sees it.");
+        if (!(can(p, "share:project_file") && manager)) throw Forbidden("workspace.cannot_share", "Only this project's manager or an administrator can change who sees this file.");
+        if (patch.visibility === "internal") {
+          const used = await db.selectFrom("workspace_deliverable_versions").select("id").where("file_id", "=", id).executeTakeFirst();
+          if (used) throw Conflict("workspace.file_in_deliverable", "This file is part of a deliverable version the client can see; it cannot be made internal.");
+        }
+        set.visibility = patch.visibility;
+      }
+
+      if (patch.milestoneId !== undefined || patch.taskId !== undefined) {
+        if (!f.project_id || f.request_id) throw Conflict("workspace.request_file", "A file attached to a request cannot be moved to a milestone or task.");
+        if (patch.milestoneId) {
+          const m = await db.selectFrom("workspace_milestones").select(["id", "project_id"]).where("id", "=", patch.milestoneId).executeTakeFirst();
+          if (!m || m.project_id !== f.project_id) throw NotFound("workspace.milestone_not_found", "Milestone not found on this file's project.");
+        }
+        if (patch.taskId) {
+          const t = await db.selectFrom("workspace_tasks").select(["id", "project_id"]).where("id", "=", patch.taskId).executeTakeFirst();
+          if (!t || t.project_id !== f.project_id) throw NotFound("workspace.task_not_found", "Task not found on this file's project.");
+        }
+        if (patch.milestoneId !== undefined) set.milestone_id = patch.milestoneId;
+        if (patch.taskId !== undefined) set.task_id = patch.taskId;
+      }
+
+      if (!Object.keys(set).length) return { ...camel(f), byteSize: Number(f.byte_size) };
+      const after = await db.updateTable("workspace_files").set(set).where("id", "=", id).returningAll().executeTakeFirstOrThrow();
+      const before = Object.fromEntries(Object.keys(set).map((k) => [k, (f as Record<string, unknown>)[k]]));
+      await this.audit.record({ actorId: p.userId, action: "workspace.file.edited", resourceType: "workspace_file", resourceId: id, before, after: set });
+      return { ...camel(after), byteSize: Number(after.byte_size) };
     });
   }
 
@@ -169,20 +240,6 @@ export class FilesService {
     return { content, name: row.name, contentType: row.content_type };
   }
 
-  /** Share a file with the client, or take it back to internal (the project's manager or an admin). */
-  async setVisibility(id: string, visibility: "internal" | "client", p: Principal) {
-    return this.uow.transaction(async () => {
-      const f = await workspaceDb().selectFrom("workspace_files").selectAll().where("id", "=", id).executeTakeFirst();
-      if (!f) throw NotFound("workspace.file_not_found", "File not found.");
-      if (!f.project_id || f.request_id) throw Conflict("workspace.request_file", "Files attached to a request are always shared with the client.");
-      if (!(await managesProject(p, f.project_id))) throw Forbidden("workspace.cannot_share", "Only this project's manager or an administrator can change who sees this file.");
-      if (f.visibility === "deliverable") throw Conflict("workspace.file_in_deliverable", "This file belongs to a deliverable; publishing the deliverable decides who sees it.");
-      const after = await workspaceDb().updateTable("workspace_files").set({ visibility }).where("id", "=", id).returningAll().executeTakeFirstOrThrow();
-      await this.audit.record({ actorId: p.userId, action: "workspace.file.visibility_changed", resourceType: "workspace_file", resourceId: id, before: { visibility: f.visibility }, after: { visibility } });
-      return { ...camel(after), byteSize: Number(after.byte_size) };
-    });
-  }
-
   /** Delete a file: its uploader (while it is internal) or the project's manager or an admin. */
   async remove(id: string, p: Principal) {
     const coreFileId = await this.uow.transaction(async () => {
@@ -205,4 +262,17 @@ export class FilesService {
     if (!r.rows[0]) throw NotFound("workspace.org_not_found", "The AURIC organization is missing.");
     return r.rows[0].id;
   }
+}
+
+/**
+ * A safe display name: no folders, no control characters, not blank, at most 200 characters. If the person drops the
+ * extension (e.g. renames "brief.pdf" to "Final brief"), the original one is kept so downloads still open correctly.
+ */
+export function cleanName(input: string, original: string): string {
+  let name = input.replace(/[\\/]/g, "-").replace(/\p{Cc}/gu, "").replace(/\s+/g, " ").trim();
+  if (!name || /^\.+$/.test(name)) throw ValidationError("workspace.file_name_empty", "Give the file a name.");
+  const ext = /\.[A-Za-z0-9]{1,10}$/.exec(original)?.[0];
+  if (ext && !/\.[A-Za-z0-9]{1,10}$/.test(name)) name = `${name}${ext}`;
+  if (name.length > 200) throw ValidationError("workspace.file_name_long", "Keep the file name under 200 characters.");
+  return name;
 }

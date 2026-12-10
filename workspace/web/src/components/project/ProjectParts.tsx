@@ -87,7 +87,7 @@ export function KeyFacts({ p }: { p: { status: string; progressPct: number; star
   );
 }
 
-export function TeamList({ team, onRemove }: { team: TeamMember[]; onRemove?: (userId: string) => void }) {
+export function TeamList({ team, onRemove, canRemove }: { team: TeamMember[]; onRemove?: (userId: string) => void; canRemove?: (t: TeamMember) => boolean }) {
   if (!team.length) return <p className="copy !text-[14px]">No team assigned yet.</p>;
   return (
     <ul className="grid gap-2 sm:grid-cols-2">
@@ -98,7 +98,7 @@ export function TeamList({ team, onRemove }: { team: TeamMember[]; onRemove?: (u
             <span className="block truncate text-[14.5px] font-medium">{t.name}</span>
             <span className="block truncate font-mono text-[10.5px] uppercase tracking-[0.08em] text-gold">{t.responsibility}</span>
           </span>
-          {onRemove && (
+          {onRemove && (canRemove?.(t) ?? true) && (
             <button className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:text-gold" aria-label={`Remove ${t.name}`} onClick={() => onRemove(t.userId)}>
               <Icon name="close" size={14} />
             </button>

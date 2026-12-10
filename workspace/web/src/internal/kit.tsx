@@ -112,10 +112,13 @@ export function StatusPill({ value, text }: { value: string; text?: string }) {
 }
 
 /** Copy text; falls back to selecting nothing if the browser refuses (the caller shows the text anyway). */
+/** Copy to the clipboard. Never hangs: a browser that holds the request (unfocused window, pending permission) counts as "not copied" after 1.5 s. */
 export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
-    return true;
+    return await Promise.race([
+      navigator.clipboard.writeText(text).then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1500)),
+    ]);
   } catch {
     return false;
   }

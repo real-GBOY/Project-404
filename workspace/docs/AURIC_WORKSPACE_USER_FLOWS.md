@@ -48,6 +48,12 @@ todo → in_progress → in_review → completed
 **Files** — Files → Upload (up to 25 MB), attach to a project and optionally a task.
 Each file is **Internal** (team only) or **Client** (shared with the client). Change visibility any time.
 
+**Editing files** — press **Edit** on a file to change its name, description, who sees it, and which milestone or
+task of its project it belongs to. The project's manager and admins can edit any file on their projects; whoever
+uploaded a file can edit it while it is internal; clients cannot edit. What a file *is* never changes: its content,
+project, uploader and request (to change content, upload a new file). A file in a deliverable version cannot be made
+internal, and a file's task or milestone must be on the same project. The database enforces these rules too.
+
 **Deliverables** (what the client approves):
 1. New deliverable on the project (title, description).
 2. **Add a version** — upload a file, pick an existing project file, or paste a link (v1, v2, v3…).
@@ -140,6 +146,7 @@ Arabic interface, invoices/billing, time tracking, calendar view of milestones, 
 ## 7. Automated end-to-end test
 
 `npm run e2e` in `workspace/web` runs all of the above in a real browser (Playwright), on a throw-away database and
-Cloudflare R2 (`workspace-e2e/`): 21 steps covering setup and invitations, the task review cycle, files and
+Cloudflare R2 (`workspace-e2e/`): 23 steps covering setup and invitations, the task review cycle, files and
 deliverables, updates, requests with attachments, milestone files, and the access boundaries between roles and
-companies. `E2E_STORAGE=local npm run e2e` keeps files on disk instead.
+companies, file editing and its consistency rules, and session renewal across tabs (tokens expire every 20 s in
+the test). `E2E_STORAGE=local npm run e2e` keeps files on disk instead.

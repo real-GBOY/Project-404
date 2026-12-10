@@ -64,6 +64,18 @@ export const taskQuerySchema = z.object({ projectId: z.string().optional(), mine
 
 // ── Files and deliverables ──────────────────────────────────────────────────
 export const fileVisibilitySchema = z.object({ visibility: z.enum(["internal", "client"]) });
+/** Editing a file: anything not sent stays as it is; null detaches it from a milestone or task. */
+export const updateFileSchema = z
+  .object({
+    name: z.string().min(1).max(200).optional(),
+    description: z.string().max(2000).optional(),
+    visibility: z.enum(["internal", "client"]).optional(),
+    milestoneId: z.string().min(1).max(64).nullable().optional(),
+    taskId: z.string().min(1).max(64).nullable().optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
+export type UpdateFileBody = z.infer<typeof updateFileSchema>;
 export const fileQuerySchema = z.object({ projectId: z.string().optional(), visibility: z.enum(["internal", "client", "deliverable"]).optional() });
 export const createDeliverableSchema = z.object({ title: text(200), description: optionalText(5000).optional() });
 export const addVersionSchema = z

@@ -297,6 +297,7 @@ test('13. the client sends a request and the manager converts it into a task', a
   const c = sheet(pm);
   await pick(c, 'Assignee', P.dev.name);
   await c.getByRole('button', { name: 'Create task' }).click();
+  await expect(pm.getByText('Task created from the request.').first()).toBeVisible();
   await go(pm, '#/tasks');
   await expect(pm.getByText('Add an Arabic version').first()).toBeVisible();
 
@@ -367,7 +368,7 @@ test('16. removing a client from their company ends their access', async ({ brow
   await api.dispose();
 });
 
-test('17. converting a request only offers people on the project', async ({ browser }) => {
+test('17. converting a request says who would join the project', async ({ browser }) => {
   const client = await as(browser, 'client', P.client.email, PW);
   await go(client, '#/requests');
   await client.getByRole('button', { name: /New request/ }).click();
@@ -385,7 +386,10 @@ test('17. converting a request only offers people on the project', async ({ brow
   await c.getByRole('combobox', { name: 'Assignee', exact: true }).click();
   const options = await pm.getByRole('option').allInnerTexts();
   await pm.keyboard.press('Escape');
-  expect(options.map((o) => o.trim()).filter((o) => o && o !== 'Unassigned').sort()).toEqual([P.dev.name, P.pm.name].sort());
+  const names = options.map((o) => o.trim()).filter((o) => o && o !== 'Unassigned');
+  // the project's own people are listed plainly; anyone else is labelled as joining the project
+  expect(names).toEqual(expect.arrayContaining([P.dev.name, P.pm.name]));
+  for (const n of names.filter((x) => x !== P.dev.name && x !== P.pm.name)) expect(n).toMatch(/· joins the project$/);
 });
 
 /** Download through the app's own button and return the file's text (proves the round trip through storage). */
@@ -477,4 +481,87 @@ test('21. a deliverable version can be an uploaded file the client downloads', a
   await go(client, '#/deliverables');
   await client.getByRole('link', { name: /Home page design/ }).first().click();
   expect(await downloaded(client, 'version 3')).toBe('Home page v3 export');
+});
+
+test('22. two open tabs keep working when the session expires (no sign-out everywhere)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const ctx = await browser.newContext();
+  const a = await ctx.newPage();
+  await signIn(a, P.pm.email, PW);
+  const b = await ctx.newPage();
+  await b.goto('/');
+  await expect(b.getByRole('button', { name: 'Sign out' })).toBeVisible();
+
+  // Access tokens last 20 s here. Let them expire, then use both tabs at once, twice: one tab renews the session and
+  // the other must follow it, not reuse the single-use refresh token (which signs the person out everywhere).
+  for (let round = 0; round < 2; round++) {
+    await a.waitForTimeout(23_000);
+    await Promise.all([go(a, round ? '#/requests' : '#/projects'), go(b, round ? '#/files' : '#/tasks')]);
+    await a.waitForTimeout(2_500);
+    for (const page of [a, b]) await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  }
+  await expect(a.getByRole('heading', { level: 1, name: /Requests/ })).toBeVisible();
+  await expect(b.getByRole('heading', { level: 1, name: /Files/ })).toBeVisible();
+  await ctx.close();
+});
+
+test('23. files can be edited, and the rules that keep data consistent hold', async ({ browser }) => {
+  // The manager edits a file in the app: rename (extension kept), description, attach to a milestone.
+  const pm = await as(browser, 'pm', P.pm.email, PW);
+  await openProject(pm);
+  await pm.getByRole('button', { name: 'Edit brand-guide.txt' }).click();
+  const s = sheet(pm);
+  await s.getByLabel('Name').fill('Brand guide final');
+  await s.getByLabel(/Description/).fill('Approved colours and type.');
+  await pick(s, 'Milestone', 'Design signed off');
+  await s.getByRole('button', { name: 'Save' }).click();
+  await expect(pm.getByText('Brand guide final.txt').first()).toBeVisible();
+  await expect(pm.locator('li', { hasText: 'Design signed off' }).getByRole('button', { name: 'Download Brand guide final.txt' })).toBeVisible();
+
+  // The client sees the new name and can still download the same bytes.
+  const client = await as(browser, 'client', P.client.email, PW);
+  await go(client, '#/files');
+  expect(await downloaded(client, 'Brand guide final.txt')).toBe('contents of brand-guide.txt');
+  await expect(client.getByRole('button', { name: /^Edit / })).toHaveCount(0);
+
+  // The team member edits their own internal file, but not the manager's.
+  const dev = await as(browser, 'dev', P.dev.email, PW);
+  await go(dev, '#/files');
+  await expect(dev.getByRole('button', { name: 'Edit internal-notes.txt' })).toHaveCount(0);
+
+  // The API refuses edits that would break consistency.
+  const api = await request.newContext();
+  const pmToken = await apiToken(api, P.pm.email, PW);
+  const h = { authorization: `Bearer ${pmToken}` };
+  const files = await (await api.get(`${API}/workspace/files`, { headers: h })).json();
+  const byName = (n: string) => files.find((f: { name: string }) => f.name === n);
+  const guide = byName('Brand guide final.txt');
+  const deliv = byName('home-v3.txt');
+  expect((await api.patch(`${API}/workspace/files/${guide.id}`, { headers: h, data: { name: '   ' } })).status()).toBe(400);
+  expect((await api.patch(`${API}/workspace/files/${guide.id}`, { headers: h, data: { taskId: 'wtk_does_not_exist' } })).status()).toBe(404);
+  expect((await api.patch(`${API}/workspace/files/${guide.id}`, { headers: h, data: { projectId: 'wpr_other' } })).status()).toBe(400);
+  expect((await api.patch(`${API}/workspace/files/${deliv.id}`, { headers: h, data: { visibility: 'internal' } })).status()).toBe(409);
+  expect((await api.patch(`${API}/workspace/files/${deliv.id}`, { headers: h, data: { name: 'home final' } })).status()).toBe(200);
+  const clientToken = await apiToken(api, P.client.email, PW);
+  expect((await api.patch(`${API}/workspace/files/${guide.id}`, { headers: { authorization: `Bearer ${clientToken}` }, data: { name: 'hacked' } })).status()).toBe(403);
+  await api.dispose();
+
+  // And the database itself refuses them, even when the application is bypassed.
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { default: pg } = await import('pg');
+  const env = fs.readFileSync(path.join(process.cwd(), '../backend/.env'), 'utf8');
+  const url = env.match(/^AURIC_DATABASE_URL=(.*)$/m)![1]!.trim().replace(/\/[^/?]+(\?|$)/, '/auric_workspace_e2e$1');
+  const db = new pg.Client({ connectionString: url });
+  await db.connect();
+  const refused = async (sqlText: string, params: unknown[]) => {
+    try { await db.query(sqlText, params); return false; } catch { return true; }
+  };
+  const otherTask = (await db.query(`select t.id from workspace_tasks t join workspace_projects p on p.id = t.project_id where p.id <> $1 limit 1`, [guide.projectId])).rows[0]?.id;
+  expect(await refused(`update workspace_files set core_file_id = (select core_file_id from workspace_files where id <> $1 limit 1) where id = $1`, [guide.id])).toBe(true);
+  expect(await refused(`update workspace_files set project_id = null where id = $1`, [guide.id])).toBe(true);
+  expect(await refused(`update workspace_files set visibility = 'internal' where id = $1`, [deliv.id])).toBe(true);
+  expect(await refused(`update workspace_files set name = '  ' where id = $1`, [guide.id])).toBe(true);
+  if (otherTask) expect(await refused(`update workspace_files set task_id = $2 where id = $1`, [guide.id, otherTask])).toBe(true);
+  await db.end();
 });

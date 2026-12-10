@@ -68,6 +68,8 @@ export default defineConfig({
           : { AURIC_FILE_STORAGE_DRIVER: 'r2', AURIC_R2_KEY_PREFIX: 'workspace-e2e' }),
         AURIC_SMTP_URL: '',
         AURIC_LOG_LEVEL: 'warn',
+        // Short-lived access tokens, so session renewal (including across tabs) is exercised for real.
+        AURIC_ACCESS_TOKEN_TTL: '20',
       },
     },
     {

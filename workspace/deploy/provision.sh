@@ -72,8 +72,8 @@ AURIC_APP_DATABASE_URL=postgres://auric_workspace_app:$APP_PW@127.0.0.1:5432/$DB
 AURIC_SYSTEM_DATABASE_URL=postgres://auric_workspace_system:$SYS_PW@127.0.0.1:5432/$DB
 
 AURIC_JWT_SECRET=$JWT
-AURIC_ACCESS_TOKEN_TTL=15m
-AURIC_REFRESH_TOKEN_TTL=30d
+AURIC_ACCESS_TOKEN_TTL=900
+AURIC_REFRESH_TOKEN_TTL=2592000
 
 # First admin account, created on first start. Read the password with:
 #   sudo grep BOOTSTRAP_ADMIN_PASSWORD /opt/workspace/.env

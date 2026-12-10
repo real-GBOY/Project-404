@@ -11,7 +11,9 @@ import {
   type DeliverableDetail,
   type DeliverableSummary,
   type FileItem,
+  type ProjectDetail,
   type ProjectSummary,
+  type TaskSummary,
 } from '../../lib/types';
 
 /*
@@ -24,13 +26,20 @@ const VIS_LABEL: Record<FileItem['visibility'], string> = { internal: 'Internal'
 
 // ── Files ───────────────────────────────────────────────────────────────────
 
-export function FilesPage({ projectId, embedded = false }: { projectId?: string; embedded?: boolean }) {
+export function FilesPage({ projectId, embedded = false, onChanged }: { projectId?: string; embedded?: boolean; onChanged?: () => void }) {
   const { ctx, can } = useInternal();
   const client = ctx.role === 'client';
   const [project, setProject] = useState(projectId ?? '');
   const projects = useLoad<ProjectSummary[]>(projectId ? null : '/workspace/projects');
-  const { data, error, loading, reload } = useLoad<FileItem[]>(`/workspace/files${project ? `?projectId=${project}` : ''}`);
+  const files = useLoad<FileItem[]>(`/workspace/files${project ? `?projectId=${project}` : ''}`);
+  const { data, error, loading } = files;
+  // Changes here (upload, edit, share, delete) also refresh whatever else shows these files (e.g. milestones).
+  const reload = () => {
+    files.reload();
+    onChanged?.();
+  };
   const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState<FileItem | null>(null);
   const { act, busy } = useAct();
 
   const list = loading && !data ? <Loading what="Loading files" /> : error && !data ? <ErrorNote message={error} retry={reload} /> : !data?.length ? (
@@ -51,6 +60,11 @@ export function FilesPage({ projectId, embedded = false }: { projectId?: string;
           {can('share:project_file') && f.visibility !== 'deliverable' && (
             <button className="btn btn-ghost !min-h-[32px] !px-3 text-[12.5px]" disabled={busy} onClick={() => void act(() => patch(`/workspace/files/${f.id}`, { visibility: f.visibility === 'internal' ? 'client' : 'internal' }), f.visibility === 'internal' ? 'Shared with the client.' : 'Now internal only.', reload)}>
               {f.visibility === 'internal' ? 'Share with client' : 'Make internal'}
+            </button>
+          )}
+          {f.canEdit && (
+            <button className="btn btn-ghost !min-h-[32px] !px-3 text-[12.5px]" aria-label={`Edit ${f.name}`} onClick={() => setEditing(f)}>
+              <Icon name="edit" size={14} /> Edit
             </button>
           )}
           <button className="btn btn-line !min-h-[32px] !px-3" aria-label={`Download ${f.name}`} onClick={() => void act(() => downloadFile(`/workspace/files/${f.id}/download`, f.name), 'Download started.')}><Icon name="download" size={15} /></button>
@@ -77,6 +91,7 @@ export function FilesPage({ projectId, embedded = false }: { projectId?: string;
       <Panel title="Files" aside={uploadBtn}>
         {list}
         {uploading && <UploadSheet projectId={projectId} onClose={() => setUploading(false)} onDone={reload} />}
+        {editing && <EditFileSheet file={editing} onClose={() => setEditing(null)} onDone={reload} />}
       </Panel>
     );
   }
@@ -95,7 +110,87 @@ export function FilesPage({ projectId, embedded = false }: { projectId?: string;
       )}
       <Panel>{list}</Panel>
       {uploading && <UploadSheet projectId={project || undefined} onClose={() => setUploading(false)} onDone={reload} />}
+      {editing && <EditFileSheet file={editing} onClose={() => setEditing(null)} onDone={reload} />}
     </>
+  );
+}
+
+/**
+ * Edit a file: name, description, who sees it, and which milestone or task of its project it belongs to. The content,
+ * project and uploader never change (upload a new file for new content); the server and database enforce that.
+ */
+function EditFileSheet({ file, onClose, onDone }: { file: FileItem; onClose: () => void; onDone: () => void }) {
+  const { can } = useInternal();
+  const { act, busy } = useAct();
+  const projectFile = !!file.projectId && !file.requestId;
+  const project = useLoad<ProjectDetail>(projectFile ? `/workspace/projects/${file.projectId}` : null);
+  const tasks = useLoad<TaskSummary[]>(projectFile && can('read:task') ? `/workspace/tasks?projectId=${file.projectId}` : null);
+  const canShare = projectFile && can('share:project_file') && file.visibility !== 'deliverable' && !!project.data?.canManage;
+  const [f, setF] = useState({
+    name: file.name,
+    description: file.description ?? '',
+    visibility: file.visibility,
+    milestoneId: file.milestoneId ?? '',
+    taskId: file.taskId ?? '',
+  });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const changes: Record<string, unknown> = {};
+  if (f.name.trim() !== file.name) changes.name = f.name;
+  if (f.description.trim() !== (file.description ?? '')) changes.description = f.description;
+  if (canShare && f.visibility !== file.visibility) changes.visibility = f.visibility;
+  if (projectFile && f.milestoneId !== (file.milestoneId ?? '')) changes.milestoneId = f.milestoneId || null;
+  if (projectFile && f.taskId !== (file.taskId ?? '')) changes.taskId = f.taskId || null;
+  return (
+    <Sheet open onClose={onClose} label="Edit file">
+      <SheetHead eyebrow="Files" title="Edit file" onClose={onClose} />
+      <form
+        className="flex flex-col gap-5 p-6"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const ok = await act(() => patch(`/workspace/files/${file.id}`, changes), 'File updated.', onDone);
+          if (ok) onClose();
+        }}
+      >
+        <Field label="Name" hint="If you leave out the extension, the original one is kept.">
+          <input className="field" value={f.name} onChange={set('name')} required maxLength={200} />
+        </Field>
+        <Field label="Description (optional)">
+          <textarea className="field min-h-[80px]" value={f.description} onChange={set('description')} maxLength={2000} />
+        </Field>
+        {canShare && (
+          <Field label="Who sees it">
+            <Select value={f.visibility} onChange={set('visibility')} aria-label="Visibility">
+              <option value="internal">Internal: AURIC only</option>
+              <option value="client">Shared with the client</option>
+            </Select>
+          </Field>
+        )}
+        {projectFile && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Milestone">
+              <Select value={f.milestoneId} onChange={set('milestoneId')} placeholder="None" aria-label="Milestone">
+                <option value="">None</option>
+                {(project.data?.milestones ?? []).map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+              </Select>
+            </Field>
+            {can('read:task') && (
+              <Field label="Task">
+                <Select value={f.taskId} onChange={set('taskId')} placeholder="None" aria-label="Task">
+                  <option value="">None</option>
+                  {(tasks.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </Select>
+              </Field>
+            )}
+          </div>
+        )}
+        <p className="text-[12.5px] text-muted">
+          {file.visibility === 'deliverable' ? 'This file is part of a deliverable, so the deliverable decides who sees it. ' : ''}
+          {file.requestId ? 'Attached to a client request: always shared with that client. ' : ''}
+          To change the content, upload a new file.
+        </p>
+        <button className="btn btn-gold self-start" disabled={busy || !f.name.trim() || !Object.keys(changes).length}>Save</button>
+      </form>
+    </Sheet>
   );
 }
 

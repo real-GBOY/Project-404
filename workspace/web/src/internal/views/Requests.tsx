@@ -5,7 +5,7 @@ import { ErrorNote, Field, Loading, Panel, StatusPill, ago, post, useAct, useLoa
 import { uploadFile } from '../../lib/api';
 import { Attachments } from '../../components/Attachments';
 import { useInternal } from '../context';
-import { REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type ProjectDetail, type ProjectSummary, type RequestItem, type RequestKind } from '../../lib/types';
+import { REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type Person, type ProjectDetail, type ProjectSummary, type RequestItem, type RequestKind } from '../../lib/types';
 
 /*
  * Client requests. A client submits a request (a new service, something on a project, a revision) and follows it.
@@ -87,9 +87,11 @@ function RequestRow({ r, client, canReview, onDone, expanded }: { r: RequestItem
 }
 
 function ConvertSheet({ r, onClose, onDone }: { r: RequestItem; onClose: () => void; onDone: () => void }) {
-  // Only people on this request's project can take the task.
+  // Same as a new task: any active AURIC staff member; someone not on the project joins its team (and is told so).
   const project = useLoad<ProjectDetail>(`/workspace/projects/${r.projectId}`);
-  const team = { data: project.data?.team };
+  const staff = useLoad<Pick<Person, 'userId' | 'name' | 'role' | 'status'>[]>('/workspace/team');
+  const onTeam = new Set((project.data?.team ?? []).map((t) => t.userId));
+  const people = (staff.data ?? []).filter((p) => p.status !== 'disabled' && p.role !== 'client_user');
   const { act, busy } = useAct();
   const [title, setTitle] = useState(r.title);
   const [assigneeId, setAssigneeId] = useState('');
@@ -110,7 +112,7 @@ function ConvertSheet({ r, onClose, onDone }: { r: RequestItem; onClose: () => v
           <Field label="Assign to">
             <Select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} placeholder="Unassigned" aria-label="Assignee">
               <option value="">Unassigned</option>
-              {(team.data ?? []).map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}
+              {people.map((p) => <option key={p.userId} value={p.userId}>{p.name}{project.data && !onTeam.has(p.userId) ? ' · joins the project' : ''}</option>)}
             </Select>
           </Field>
           <Field label="Deadline"><input type="date" className="field" value={dueOn} onChange={(e) => setDueOn(e.target.value)} /></Field>

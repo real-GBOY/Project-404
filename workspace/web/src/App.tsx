@@ -20,23 +20,26 @@ function Gate() {
   const { session, signOut } = useAuth();
   const path = useHashPath();
   const orgId = session?.organizationId ?? null;
+  // Who is signed in, not the session object: a renewed access token (every few minutes) must not reload the app
+  // and throw away what the person is doing. Only a different person or organization does.
+  const userId = session?.user.id ?? null;
   const [who, setWho] = useState<{ ctx: Ctx; permissions: string[]; userId: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   const inviting = path[0] === 'invite' && !!path[1];
 
   useEffect(() => {
-    if (!session || inviting) return;
+    if (!userId || inviting) return;
     let live = true;
     setWho(null);
     setFailed(false);
     Promise.all([api<Ctx>('/workspace/context'), api<{ permissions: string[] }>('/me')])
-      .then(([ctx, me]) => live && setWho({ ctx, permissions: me.permissions, userId: session.user.id }))
+      .then(([ctx, me]) => live && setWho({ ctx, permissions: me.permissions, userId }))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-  }, [session, orgId, tick, inviting]);
+  }, [userId, orgId, tick, inviting]);
 
   if (inviting) return <Invite token={path[1]!} />;
   if (!session) return <SignIn />;

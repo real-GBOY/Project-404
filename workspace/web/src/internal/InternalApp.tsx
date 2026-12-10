@@ -36,6 +36,7 @@ const NAV: Record<'admin' | 'manager' | 'team', NavItem[]> = {
     { key: 'team', label: 'Team', href: '#/team', icon: 'team' },
     { key: 'files', label: 'Files', href: '#/files', icon: 'files' },
     { key: 'deliverables', label: 'Deliverables', href: '#/deliverables', icon: 'deliverables' },
+    { key: 'requests', label: 'Requests', href: '#/requests', icon: 'requests' },
   ],
   team: [
     { key: 'home', label: 'Dashboard', href: '#/', icon: 'overview', short: 'Home' },
@@ -85,7 +86,7 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
       break;
     case 'requests':
       screen = can('read:request') ? <RequestsPage focus={b} /> : null;
-      active = role === 'team' ? 'requests' : 'home';
+      active = role === 'admin' ? 'home' : 'requests';
       break;
     case 'invitations':
       screen = can('manage:team') ? <InvitationsPage /> : null;

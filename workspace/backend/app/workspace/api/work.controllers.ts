@@ -20,7 +20,8 @@ import {
   createTaskSchema,
   feedbackSchema,
   fileQuerySchema,
-  fileVisibilitySchema,
+  updateFileSchema,
+  type UpdateFileBody,
   projectQuerySchema,
   requestQuerySchema,
   reviewRequestSchema,
@@ -107,8 +108,8 @@ export class FilesController {
   constructor(private readonly files: FilesService) {}
 
   @Get("files") @RequirePermission("read", "project_file")
-  list(@Query(ZodQuery(fileQuerySchema)) q: { projectId?: string; visibility?: FileVisibility }) {
-    return this.files.list(q);
+  list(@Query(ZodQuery(fileQuerySchema)) q: { projectId?: string; visibility?: FileVisibility }, @CurrentUser() u: Principal) {
+    return this.files.list(q, u);
   }
 
   /**
@@ -144,9 +145,10 @@ export class FilesController {
       .send(f.content);
   }
 
-  @Patch("files/:id") @RequirePermission("share", "project_file")
-  setVisibility(@Param("id") id: string, @Body(ZodBody(fileVisibilitySchema)) b: { visibility: "internal" | "client" }, @CurrentUser() u: Principal) {
-    return this.files.setVisibility(id, b.visibility, u);
+  /** Edit a file (name, description, who sees it, milestone or task). Who may change what is decided in the service. */
+  @Patch("files/:id") @RequirePermission("upload", "project_file")
+  update(@Param("id") id: string, @Body(ZodBody(updateFileSchema)) b: UpdateFileBody, @CurrentUser() u: Principal) {
+    return this.files.update(id, b, u);
   }
 
   @Delete("files/:id") @HttpCode(204) @RequirePermission("upload", "project_file")
