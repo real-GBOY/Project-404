@@ -9,8 +9,9 @@ import type { Principal } from "@core/http/principal.js";
 import { workspaceDb } from "../db/executor.js";
 import { workspaceId } from "../shared/ids.js";
 import { Notifier } from "../shared/notifier.js";
+import { ApprovalsService } from "../approvals/approvals.service.js";
 import { camel, can, namesFor } from "../shared/support.js";
-import { clientUsersOf, managersOf, managesProject, visibleProject } from "../shared/access.js";
+import { managersOf, managesProject, visibleProject } from "../shared/access.js";
 
 type Decision = "comment" | "approved" | "changes_requested";
 
@@ -26,6 +27,7 @@ type Decision = "comment" | "approved" | "changes_requested";
 export class DeliverablesService {
   constructor(
     private readonly notifier: Notifier,
+    private readonly approvals: ApprovalsService,
     @Inject(AUDIT_LOGGER) private readonly audit: IAuditLogger,
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -115,7 +117,8 @@ export class DeliverablesService {
       return { v, d };
     });
     // A new version of something the client already has: tell them.
-    if (r.d.published_at) await this.notifyClients(r.d, `New version of "${r.d.title}"`, `Version ${r.v.version_no} is ready for your review.`, p.userId);
+    // Each person at the client gets their own link to approve this version, or ask for changes, without signing in.
+    if (r.d.published_at) await this.approvals.issue(id, p.userId);
     return camel(r.v);
   }
 
@@ -130,7 +133,7 @@ export class DeliverablesService {
       await this.audit.record({ actorId: p.userId, action: "workspace.deliverable.published", resourceType: "workspace_deliverable", resourceId: id, after: { versionNo: d.current_version } });
       return after;
     });
-    await this.notifyClients(d, "New deliverable", `"${d.title}" is ready for your review.`, p.userId);
+    await this.approvals.issue(id, p.userId);
     return camel(d);
   }
 
@@ -171,7 +174,5 @@ export class DeliverablesService {
     return d;
   }
 
-  private async notifyClients(d: { id: string; organization_id: string }, title: string, body: string, actorId: string) {
-    await this.notifier.notify(await clientUsersOf(d.organization_id), { type: "workspace.deliverable.published", title, body, link: `#/deliverables/${d.id}` }, actorId);
-  }
+
 }

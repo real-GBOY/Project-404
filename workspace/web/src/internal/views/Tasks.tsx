@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Avatar, Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { DatePicker } from '../../components/DatePicker';
+import { TaskTimePanel } from './Time';
 import { RiseItem, Stagger } from '../../components/motion/Motion';
 import { ErrorNote, Field, Loading, Panel, StatusPill, ago, del, overdue, patch, post, shortDate, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
@@ -155,6 +156,7 @@ function NewTask({ projectId, onClose, onDone }: { projectId?: string; onClose: 
 const KIND_LABEL: Record<string, string> = { comment: 'Comment', submission: 'Submitted for review', approval: 'Approved', revision_request: 'Revision requested' };
 
 export function TaskPage({ id }: { id: string }) {
+  const { can } = useInternal();
   const { data: t, error, loading, reload } = useLoad<TaskDetail>(`/workspace/tasks/${id}`);
   const { act, busy } = useAct();
   const [note, setNote] = useState('');
@@ -270,6 +272,7 @@ export function TaskPage({ id }: { id: string }) {
           )}
           <RiseItem>
             <TaskFiles task={t} onChange={reload} />
+            {can('track:time') && <TaskTimePanel taskId={t.id} projectId={t.projectId} />}
           </RiseItem>
           {t.canReview && (
             <RiseItem>

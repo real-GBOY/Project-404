@@ -14,6 +14,10 @@ export type WorkspaceIdPrefix =
   | "wdl" // deliverable
   | "wdv" // deliverable version
   | "wdf" // deliverable feedback
-  | "wrq"; // client request
+  | "wrq" // client request
+  | "wte" // time entry
+  | "win" // invoice
+  | "wii" // invoice line
+  | "wap"; // email approval link
 
 export const workspaceId = (prefix: WorkspaceIdPrefix): string => createPrefixedId(prefix);

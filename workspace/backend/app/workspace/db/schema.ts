@@ -268,12 +268,70 @@ export type workspace_requests = {
   created_at: Generated<Timestamp>;
   updated_at: Generated<Timestamp>;
 };
+/** Money and quantities come back from Postgres NUMERIC as strings; send numbers or strings. */
+type Numeric = ColumnType<string, number | string, number | string>;
+
+export type workspace_invoices = {
+  id: string;
+  organization_id: string;
+  company_id: string;
+  project_id: string | null;
+  number: string | null;
+  status: Generated<"draft" | "sent" | "paid" | "void">;
+  currency: Generated<string>;
+  issue_date: Generated<Timestamp>;
+  due_date: Generated<Timestamp>;
+  tax_rate: ColumnType<string, number | string | undefined, number | string>;
+  subtotal: ColumnType<string, never, never>;
+  tax_amount: ColumnType<string, never, never>;
+  total: ColumnType<string, never, never>;
+  notes: Generated<string>;
+  created_by: string;
+  sent_at: Timestamp | null;
+  paid_at: Timestamp | null;
+  voided_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  updated_at: Generated<Timestamp>;
+};
+
+export type workspace_invoice_items = {
+  id: string;
+  organization_id: string;
+  invoice_id: string;
+  position: Generated<number>;
+  description: string;
+  quantity: Numeric;
+  unit_price: Numeric;
+  amount: ColumnType<string, never, never>;
+  created_at: Generated<Timestamp>;
+};
+
+export type workspace_time_entries = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  task_id: string | null;
+  user_id: string;
+  work_date: Generated<Timestamp>;
+  minutes: Generated<number>;
+  started_at: Timestamp | null;
+  ended_at: Timestamp | null;
+  note: Generated<string>;
+  billable: Generated<boolean>;
+  invoice_id: string | null;
+  invoice_item_id: string | null;
+  created_at: Generated<Timestamp>;
+  updated_at: Generated<Timestamp>;
+};
 export type WorkspaceTables = {
   workspace_companies: workspace_companies;
   workspace_deliverable_feedback: workspace_deliverable_feedback;
   workspace_deliverable_versions: workspace_deliverable_versions;
   workspace_deliverables: workspace_deliverables;
   workspace_files: workspace_files;
+  workspace_invoices: workspace_invoices;
+  workspace_invoice_items: workspace_invoice_items;
+  workspace_time_entries: workspace_time_entries;
   workspace_invitations: workspace_invitations;
   workspace_milestones: workspace_milestones;
   workspace_project_members: workspace_project_members;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './lib/auth';
 import SignIn from './views/SignIn';
 import Invite from './views/Invite';
+import Approve from './views/Approve';
 import ErrorBoundary from './components/ErrorBoundary';
 import Cursor from './components/motion/Cursor';
 import { Curtain } from './components/motion/Motion';
@@ -27,6 +28,7 @@ function Gate() {
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   const inviting = path[0] === 'invite' && !!path[1];
+  const approving = path[0] === 'approve' && !!path[1];
 
   useEffect(() => {
     if (!userId || inviting) return;
@@ -41,7 +43,29 @@ function Gate() {
     };
   }, [userId, orgId, tick, inviting]);
 
+  // Roles can change while someone is signed in: refresh what they may do when they come back to the tab, quietly
+  // (the screen stays as it is unless their role or permissions actually changed).
+  useEffect(() => {
+    if (!userId || inviting) return;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      Promise.all([api<Ctx>('/workspace/context'), api<{ permissions: string[] }>('/me')])
+        .then(([ctx, me]) =>
+          setWho((prev) => {
+            if (!prev || prev.userId !== userId) return prev;
+            const same = prev.ctx.role === ctx.role && prev.ctx.organizationId === ctx.organizationId && prev.permissions.join() === [...me.permissions].join();
+            return same ? prev : { ctx, permissions: me.permissions, userId };
+          }),
+        )
+        .catch(() => undefined);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [userId, inviting]);
+
   if (inviting) return <Invite token={path[1]!} />;
+  // An approval link works without signing in (and whoever is signed in on this browser).
+  if (approving) return <Approve token={path[1]!} />;
   if (!session) return <SignIn />;
   if (failed) {
     return (

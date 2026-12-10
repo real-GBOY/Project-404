@@ -18,6 +18,9 @@ const has = (...keys: string[]): string[] => {
 
 /** Permissions only AURIC staff may hold. A client role must never include any of these. */
 export const INTERNAL_ONLY_PERMISSIONS: readonly string[] = has(
+  "track:time",
+  "review:time",
+  "manage:invoice",
   "create:project",
   "update:project",
   "manage_team:project",
@@ -84,6 +87,8 @@ export const WORKSPACE_ROLES: RoleSeed[] = [
         "read:request",
         "review:request",
         "read:team",
+        "track:time",
+        "review:time",
       ),
       "read:organization",
     ],
@@ -94,7 +99,7 @@ export const WORKSPACE_ROLES: RoleSeed[] = [
     name: "Team Member",
     description: "Works on assigned tasks: sees their projects and files, updates and submits their tasks.",
     permissionKeys: [
-      ...has("read:project", "read:update", "create:update", "read:task", "update:task", "read:project_file", "upload:project_file", "read:deliverable", "read:request"),
+      ...has("read:project", "read:update", "create:update", "read:task", "update:task", "read:project_file", "upload:project_file", "read:deliverable", "read:request", "track:time"),
       "read:organization",
     ],
   },
@@ -104,7 +109,7 @@ export const WORKSPACE_ROLES: RoleSeed[] = [
     name: "Client",
     description: "Follows the company's projects: progress, shared files, deliverables and feedback, requests.",
     permissionKeys: [
-      ...has("read:project", "read:update", "read:project_file", "read:deliverable", "feedback:deliverable", "read:request", "create:request"),
+      ...has("read:project", "read:update", "read:project_file", "read:deliverable", "feedback:deliverable", "read:request", "create:request", "read:invoice"),
       "read:organization",
     ],
   },

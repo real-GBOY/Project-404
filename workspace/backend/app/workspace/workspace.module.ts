@@ -15,7 +15,10 @@ import { DeliverablesService } from "./files/deliverables.service.js";
 import { RequestsService } from "./requests/requests.service.js";
 import { Notifier } from "./shared/notifier.js";
 import { CalendarService } from "./calendar/calendar.service.js";
-import { CalendarController } from "./api/business.controllers.js";
+import { TimeService } from "./time/time.service.js";
+import { BillingService } from "./billing/billing.service.js";
+import { ApprovalsService } from "./approvals/approvals.service.js";
+import { ApprovalLinksController, ApprovalsController, CalendarController, InvoicesController, TimeController } from "./api/business.controllers.js";
 import { DeliverablesController, FilesController, RequestsController, TasksController } from "./api/work.controllers.js";
 import {
   CompaniesController,
@@ -52,8 +55,12 @@ import {
     DeliverablesController,
     RequestsController,
     CalendarController,
+    TimeController,
+    InvoicesController,
+    ApprovalLinksController,
+    ApprovalsController,
   ],
-  providers: [AccountsService, BootstrapService, InvitationsService, PeopleService, ProjectsService, OverviewService, TasksService, FilesService, DeliverablesService, RequestsService, Notifier, CalendarService],
+  providers: [AccountsService, BootstrapService, InvitationsService, PeopleService, ProjectsService, OverviewService, TasksService, FilesService, DeliverablesService, RequestsService, Notifier, CalendarService, TimeService, BillingService, ApprovalsService],
   exports: [BootstrapService],
 })
 export class WorkspaceModule {}

@@ -565,3 +565,117 @@ test('23. files can be edited, and the rules that keep data consistent hold', as
   if (otherTask) expect(await refused(`update workspace_files set task_id = $2 where id = $1`, [guide.id, otherTask])).toBe(true);
   await db.end();
 });
+
+test('24. time tracking: a timer and a manual entry on a task, the client never sees time', async ({ browser }) => {
+  const dev = await as(browser, 'dev', P.dev.email, PW);
+  // The task is already approved (test 7), so it is not in the open list: open it directly. Done work still takes time.
+  const api0 = await request.newContext();
+  const devTok = await apiToken(api0, P.dev.email, PW);
+  const tasks = await (await api0.get(`${API}/workspace/tasks`, { headers: { authorization: `Bearer ${devTok}` } })).json();
+  const taskId = (tasks.items ?? tasks).find((x: { title: string }) => x.title === TASK).id as string;
+  await api0.dispose();
+  const openIt = async () => {
+    await go(dev, `#/tasks/${taskId}`);
+    await expect(dev.getByRole('heading', { level: 1, name: new RegExp(TASK) })).toBeVisible();
+  };
+  await openIt();
+  await dev.getByRole('button', { name: 'Start timer' }).click();
+  // The running timer shows in the top bar on every page, and stops from there too.
+  await go(dev, '#/projects');
+  await dev.getByRole('button', { name: /Stop/ }).first().click();
+  await openIt();
+  await dev.getByRole('button', { name: 'Log time' }).first().click();
+  const s = sheet(dev);
+  await s.getByLabel('Time spent').fill('2h');
+  await s.getByRole('button', { name: 'Log time' }).click();
+  await expect(dev.getByText('2h').first()).toBeVisible();
+  await go(dev, '#/time');
+  await expect(dev.getByRole('heading', { level: 1, name: /Timesheet/ })).toBeVisible();
+
+  const api = await request.newContext();
+  const clientToken = await apiToken(api, P.client.email, PW);
+  expect((await api.get(`${API}/workspace/time`, { headers: { authorization: `Bearer ${clientToken}` } })).status()).toBe(403);
+  await api.dispose();
+});
+
+test('25. invoices: admin bills tracked time, sends it, the client sees it; billed time is locked', async ({ browser }) => {
+  const admin = await as(browser, 'admin', E2E_ADMIN.email, E2E_ADMIN.password);
+  await go(admin, '#/invoices');
+  await admin.getByRole('button', { name: /New invoice/ }).click();
+  let s = sheet(admin);
+  await pick(s, 'Company', COMPANY);
+  await s.getByRole('button', { name: 'Create draft' }).click();
+  await expect(admin.getByRole('button', { name: 'Bill tracked time' })).toBeVisible();
+
+  await admin.getByRole('button', { name: 'Bill tracked time' }).click();
+  s = sheet(admin);
+  await s.getByLabel(/Hourly rate/).fill('500');
+  await s.getByRole('button', { name: 'Add to invoice' }).click();
+  await expect(admin.getByText(new RegExp(TASK)).first()).toBeVisible();
+
+  await admin.getByLabel('New line description').fill('Hosting setup');
+  await admin.getByLabel('New line unit price').fill('250');
+  await admin.getByRole('button', { name: 'Add line' }).click();
+  await expect(admin.getByText('Hosting setup').first()).toBeVisible();
+
+  admin.removeAllListeners('dialog'); // an earlier test's unused handler would answer it first
+  admin.once('dialog', (d) => void d.accept());
+  await admin.getByRole('button', { name: 'Send to client' }).click();
+  await expect(admin.getByText(/AUR-\d{4}-\d{4}/).first()).toBeVisible();
+  const number = (await admin.getByText(/AUR-\d{4}-\d{4}/).first().textContent())!.match(/AUR-\d{4}-\d{4}/)![0];
+
+  const client = await as(browser, 'client', P.client.email, PW);
+  await go(client, '#/invoices');
+  await client.getByRole('link', { name: new RegExp(number) }).first().click();
+  await expect(client.getByText('Hosting setup').first()).toBeVisible();
+  await expect(client.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
+
+  // The team member's billed time can no longer be changed.
+  const api = await request.newContext();
+  const devToken = await apiToken(api, P.dev.email, PW);
+  const h = { authorization: `Bearer ${devToken}` };
+  const entries = await (await api.get(`${API}/workspace/time`, { headers: h })).json();
+  const billed = entries.find((e: { invoiceId: string | null }) => e.invoiceId);
+  expect(billed, 'a billed entry').toBeTruthy();
+  expect((await api.patch(`${API}/workspace/time/${billed.id}`, { headers: h, data: { minutes: 1 } })).status()).toBe(409);
+  expect((await api.delete(`${API}/workspace/time/${billed.id}`, { headers: h })).status()).toBe(409);
+  await api.dispose();
+});
+
+test('26. approvals by email link: the client answers without signing in, once', async ({ browser }) => {
+  const api = await request.newContext();
+  const pmToken = await apiToken(api, P.pm.email, PW);
+  const h = { authorization: `Bearer ${pmToken}` };
+  const dels = await (await api.get(`${API}/workspace/deliverables`, { headers: h })).json();
+  const d = dels.find((x: { title: string }) => x.title.includes('Home page design'));
+  const made = await api.post(`${API}/workspace/deliverables/${d.id}/approval-links`, { headers: h });
+  expect(made.status()).toBe(201);
+  const link = ((await made.json()).links as { email: string; link: string }[]).find((l) => l.email === P.client.email)!.link;
+  const token = link.split('#/approve/')[1]!;
+
+  // A fresh browser, nobody signed in.
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto(`/#/approve/${token}`);
+  await expect(page.getByRole('heading', { name: /Home page design/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Ask for changes' }).click();
+  await page.getByLabel('What should change?').fill('Make the footer lighter, please.');
+  await page.getByRole('button', { name: 'Send my notes' }).click();
+  await expect(page.getByText('Changes requested').first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('You already answered with this link.')).toBeVisible();
+  await ctx.close();
+
+  expect((await api.post(`${API}/workspace/approvals/${token}`, { data: { decision: 'approved' } })).status()).toBe(409);
+  expect((await api.get(`${API}/workspace/approvals/${'x'.repeat(43)}`)).status()).toBe(404);
+  // The client cannot make links.
+  const clientToken = await apiToken(api, P.client.email, PW);
+  expect((await api.post(`${API}/workspace/deliverables/${d.id}/approval-links`, { headers: { authorization: `Bearer ${clientToken}` } })).status()).toBe(403);
+  await api.dispose();
+
+  // The manager sees the answer as the client's feedback.
+  const pm = await as(browser, 'pm', P.pm.email, PW);
+  await go(pm, '#/deliverables');
+  await pm.getByRole('link', { name: /Home page design/ }).first().click();
+  await expect(pm.getByText('Make the footer lighter, please.').first()).toBeVisible();
+});

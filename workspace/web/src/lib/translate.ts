@@ -11,17 +11,24 @@ export function t(en: string): string {
   return translateText(en);
 }
 
-/** Translate a whole text (exact entry, else trimmed entry, else the first matching pattern), or return it as is. */
+/**
+ * Translate a whole text: the exact entry, else the entry for its core (without surrounding spaces and punctuation,
+ * which are kept), else the first matching pattern. Anything unknown is returned as is.
+ */
 export function translateText(text: string): string {
   const exact = AR[text];
   if (exact) return exact;
-  const trimmed = text.trim();
-  if (!trimmed) return text;
-  const hit = AR[trimmed] ?? AR[trimmed.replace(/\.$/, '')] ;
-  if (hit) return text.replace(trimmed, trimmed.endsWith('.') && !AR[trimmed] ? `${hit}.` : hit);
+  const m = /^([\s.,:;·—–()-]*)(.*?)([\s.,:;!?·…—–()-]*)$/s.exec(text);
+  if (!m || !m[2]) return text;
+  const [, lead, core, trail] = m as unknown as [string, string, string, string];
+  if (AR[core]) return lead + AR[core] + trail;
+  // The entry includes the punctuation ("Sending…", "Saved."): keep only the spacing around it.
+  const withTrail = AR[core + trail.trim()];
+  if (withTrail) return lead + withTrail + trail.replace(trail.trim(), '');
+  if (AR[core + '.']) return lead + AR[core + '.']!.replace(/\.$/, '') + trail;
   for (const [re, fn] of AR_PATTERNS) {
-    const m = re.exec(trimmed);
-    if (m) return text.replace(trimmed, fn(m));
+    const r = re.exec(core);
+    if (r) return lead + fn(r) + trail;
   }
   return text;
 }

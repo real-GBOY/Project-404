@@ -10,6 +10,9 @@ import TeamPage from './views/Team';
 import { TaskList, TaskPage } from './views/Tasks';
 import { DeliverableList, DeliverablePage, FilesPage } from './views/Files';
 import { CalendarPage } from './views/Calendar';
+import { TimePage } from './views/Time';
+import { InvoiceList, InvoicePage } from './views/Invoices';
+import { TimerPill } from '../components/TimerPill';
 import { RequestsPage } from './views/Requests';
 import { InvitationsPage, NotificationsPage, ProfilePage, SettingsPage } from './views/Account';
 
@@ -24,10 +27,12 @@ const NAV: Record<'admin' | 'manager' | 'team', NavItem[]> = {
     { key: 'home', label: 'Dashboard', href: '#/', icon: 'overview', short: 'Home' },
     { key: 'projects', label: 'Projects', href: '#/projects', icon: 'projects' },
     { key: 'calendar', label: 'Calendar', href: '#/calendar', icon: 'calendar' },
+    { key: 'time', label: 'Timesheet', href: '#/time', icon: 'clock' },
     { key: 'companies', label: 'Clients', href: '#/companies', icon: 'company' },
     { key: 'team', label: 'Work Team', href: '#/team', icon: 'team', short: 'Team' },
     { key: 'tasks', label: 'Tasks', href: '#/tasks', icon: 'tasks' },
     { key: 'files', label: 'Files & Deliverables', href: '#/files', icon: 'files', short: 'Files' },
+    { key: 'invoices', label: 'Invoices', href: '#/invoices', icon: 'invoice' },
     { key: 'invitations', label: 'Invitations', href: '#/invitations', icon: 'mail' },
     { key: 'settings', label: 'Settings', href: '#/settings', icon: 'settings' },
   ],
@@ -35,6 +40,7 @@ const NAV: Record<'admin' | 'manager' | 'team', NavItem[]> = {
     { key: 'home', label: 'Dashboard', href: '#/', icon: 'overview', short: 'Home' },
     { key: 'projects', label: 'My Projects', href: '#/projects', icon: 'projects', short: 'Projects' },
     { key: 'calendar', label: 'Calendar', href: '#/calendar', icon: 'calendar' },
+    { key: 'time', label: 'Timesheet', href: '#/time', icon: 'clock' },
     { key: 'tasks', label: 'Tasks', href: '#/tasks', icon: 'tasks' },
     { key: 'team', label: 'Team', href: '#/team', icon: 'team' },
     { key: 'files', label: 'Files', href: '#/files', icon: 'files' },
@@ -46,6 +52,7 @@ const NAV: Record<'admin' | 'manager' | 'team', NavItem[]> = {
     { key: 'tasks', label: 'My Tasks', href: '#/tasks', icon: 'tasks', short: 'Tasks' },
     { key: 'projects', label: 'My Projects', href: '#/projects', icon: 'projects', short: 'Projects' },
     { key: 'calendar', label: 'Calendar', href: '#/calendar', icon: 'calendar' },
+    { key: 'time', label: 'Timesheet', href: '#/time', icon: 'clock' },
     { key: 'files', label: 'Files', href: '#/files', icon: 'files' },
     { key: 'requests', label: 'Requests', href: '#/requests', icon: 'requests' },
     { key: 'notifications', label: 'Notifications', href: '#/notifications', icon: 'bell', short: 'Alerts' },
@@ -91,6 +98,12 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
     case 'calendar':
       screen = <CalendarPage />;
       break;
+    case 'time':
+      screen = can('track:time') ? <TimePage /> : null;
+      break;
+    case 'invoices':
+      screen = can('read:invoice') ? (b ? <InvoicePage id={b} /> : <InvoiceList />) : null;
+      break;
     case 'requests':
       screen = can('read:request') ? <RequestsPage focus={b} /> : null;
       active = role === 'admin' ? 'home' : 'requests';
@@ -124,6 +137,7 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
         nav={nav}
         active={active}
         pageKey={path.join('/') || 'home'}
+        topExtra={can('track:time') ? <TimerPill /> : null}
       >
         {screen}
       </AppShell>

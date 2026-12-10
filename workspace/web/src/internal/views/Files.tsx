@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { RiseItem, Stagger } from '../../components/motion/Motion';
-import { ErrorNote, Field, Loading, Panel, StatusPill, ago, del, patch, post, shortDate, useAct, useLoad } from '../kit';
+import { ErrorNote, Field, Loading, Panel, StatusPill, ago, copyText, del, patch, post, shortDate, useAct, useLoad, useToast } from '../kit';
 import { useInternal } from '../context';
 import { downloadFile, uploadFile } from '../../lib/api';
 import {
@@ -315,6 +315,7 @@ export function DeliverablePage({ id }: { id: string }) {
   const { act, busy } = useAct();
   const [body, setBody] = useState('');
   const [adding, setAdding] = useState(false);
+  const [links, setLinks] = useState(false);
   const current = useMemo(() => d?.versions.find((v) => v.versionNo === d.currentVersion) ?? null, [d]);
 
   if (loading && !d) return <Loading what="Loading deliverable" />;
@@ -394,7 +395,12 @@ export function DeliverablePage({ id }: { id: string }) {
             <RiseItem>
               <Panel title="Publishing">
                 {d.publishedAt ? (
-                  <p className="copy !text-[14px]">Published {shortDate(d.publishedAt)}{d.publishedByName && ` by ${d.publishedByName}`}. The client sees it and can answer. New versions reach them as they are added.</p>
+                  <>
+                    <p className="copy !text-[14px]">Published {shortDate(d.publishedAt)}{d.publishedByName && ` by ${d.publishedByName}`}. The client sees it and can answer. New versions reach them as they are added.</p>
+                    {d.canManage && can('publish:deliverable') && (
+                      <button className="btn btn-line mt-4" onClick={() => setLinks(true)}><Icon name="link" size={15} /> Approval links</button>
+                    )}
+                  </>
                 ) : (
                   <>
                     <p className="copy mb-4 !text-[14px]">A draft: only AURIC sees it. Publishing shows it to the client and notifies them.</p>
@@ -417,6 +423,7 @@ export function DeliverablePage({ id }: { id: string }) {
         </div>
       </Stagger>
       {adding && <NewVersion d={d} onClose={() => setAdding(false)} onDone={reload} />}
+      {links && <ApprovalLinksSheet deliverableId={d.id} title={d.title} onClose={() => setLinks(false)} />}
     </>
   );
 }
@@ -457,6 +464,48 @@ function NewVersion({ d, onClose, onDone }: { d: DeliverableDetail; onClose: () 
         <Field label="Note (the client sees it)"><input className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="What changed" /></Field>
         <button className="btn btn-gold self-start" disabled={busy || (mode === 'upload' && !file) || (mode === 'existing' && !fileId) || (mode === 'link' && !linkUrl)}>Add version</button>
       </form>
+    </Sheet>
+  );
+}
+
+/**
+ * Approval links: each person at the client gets their own link to approve the current version or ask for changes
+ * without signing in. Making fresh links here replaces their earlier ones (only the newest works). When email is set
+ * up they were already emailed on publishing; otherwise copy a link and send it yourself.
+ */
+function ApprovalLinksSheet({ deliverableId, title, onClose }: { deliverableId: string; title: string; onClose: () => void }) {
+  const toast = useToast();
+  const { act, busy } = useAct();
+  const [result, setResult] = useState<{ emailed: boolean; links: { userId: string; name: string; email: string; link: string; expiresAt: string }[] } | null>(null);
+  return (
+    <Sheet open onClose={onClose} label="Approval links">
+      <SheetHead eyebrow={title} title="Approval links" onClose={onClose} />
+      <div className="flex flex-col gap-5 p-6">
+        <p className="copy !text-[14px]">Each person at the client gets their own link to approve this version or ask for changes, without signing in. A link works once and expires in 14 days. Making new links replaces their earlier ones.</p>
+        {!result ? (
+          <button
+            className="btn btn-gold self-start"
+            disabled={busy}
+            onClick={() => void act(async () => { setResult((await post(`/workspace/deliverables/${deliverableId}/approval-links`)) as typeof result); }, 'Fresh links ready.')}
+          >
+            Make fresh links
+          </button>
+        ) : !result.links.length ? (
+          <p className="copy !text-[14px]">Nobody at this company has an active account yet. Invite them first.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {result.links.map((l) => (
+              <li key={l.userId} className="flex flex-col gap-2 rounded-[8px] border border-[var(--line)] p-3">
+                <span className="text-[14px]">{l.name} <span className="text-[12.5px] text-muted">· {l.email}</span></span>
+                <span className="flex gap-2">
+                  <input className="field !min-h-[36px] font-mono !text-[12px]" readOnly value={l.link} onFocus={(e) => e.target.select()} aria-label={`Approval link for ${l.name}`} />
+                  <button className="btn btn-gold !min-h-[36px] shrink-0" onClick={async () => toast((await copyText(l.link)) ? 'Link copied.' : 'Select the link and copy it.')}>Copy</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </Sheet>
   );
 }

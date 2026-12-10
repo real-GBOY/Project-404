@@ -4,6 +4,7 @@ import { EASE, Icon, Logo } from './ui';
 import { useAuth } from '../lib/auth';
 import { ToastProvider } from '../internal/kit';
 import { useUnread } from '../internal/views/Account';
+import LangToggle from './LangToggle';
 
 /*
  * The one shell every experience uses (admin, team member, client): a sidebar on desktop, an icon rail on tablets,
@@ -24,7 +25,7 @@ export function useHashPath() {
   return h;
 }
 
-export default function AppShell({ eyebrow, title, nav, active, banner, children, pageKey }: { eyebrow: string; title: string; nav: NavItem[]; active: string; banner: string; children: ReactNode; pageKey: string }) {
+export default function AppShell({ eyebrow, title, nav, active, banner, children, pageKey, topExtra }: { eyebrow: string; title: string; nav: NavItem[]; active: string; banner: string; children: ReactNode; pageKey: string; topExtra?: ReactNode }) {
   const { session, signOut } = useAuth();
   const [toast, setToast] = useState<string | null>(null);
   const unread = useUnread();
@@ -79,9 +80,11 @@ export default function AppShell({ eyebrow, title, nav, active, banner, children
             <a href="#/" className="flex items-center gap-3 md:hidden"><Logo word={false} /><span className="truncate font-display text-[14px] font-bold">{title}</span></a>
             <span className="lab hidden !text-[10.5px] md:inline">{banner}</span>
             <span className="flex items-center gap-2">
+              {topExtra}
+              <LangToggle />
               <a href="#/notifications" className="relative grid h-[38px] w-[38px] place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-cream" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
                 <Icon name="bell" size={19} />
-                {unread > 0 && <span className="absolute right-[3px] top-[3px] grid min-w-[17px] place-items-center rounded-full bg-gold px-1 text-[10px] font-bold leading-[17px] text-[#141414]">{unread > 99 ? '99+' : unread}</span>}
+                {unread > 0 && <span className="absolute end-[3px] top-[3px] grid min-w-[17px] place-items-center rounded-full bg-gold px-1 text-[10px] font-bold leading-[17px] text-[#141414]">{unread > 99 ? '99+' : unread}</span>}
               </a>
               <a href="#/profile" className="hidden h-[38px] items-center gap-2 rounded-full px-2 text-[13px] text-muted transition-colors hover:bg-surface hover:text-cream md:flex" aria-label="Profile"><Icon name="user" size={17} /></a>
               <button onClick={() => void signOut()} className="btn btn-line !min-h-[34px] !px-3 text-[12.5px] md:hidden">Sign out</button>

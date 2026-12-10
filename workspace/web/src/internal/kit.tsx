@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../lib/api';
+import { getLang } from '../lib/i18n';
 
 /* Small helpers shared by the internal (AURIC) screens. */
 
@@ -90,10 +91,11 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 export function shortDate(v?: string | null) {
   if (!v) return '—';
   const [y, m, d] = v.slice(0, 10).split('-').map(Number);
-  return `${d} ${MONTHS[(m ?? 1) - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ''}`;
+  return `${d} ${(getLang() === 'ar' ? MONTHS_AR : MONTHS)[(m ?? 1) - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ''}`;
 }
 
 export const label = (s: string) => s.replace(/[_-]/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -136,10 +138,11 @@ export const STATUS_OPTIONS = [
 export function ago(v?: string | null) {
   if (!v) return '';
   const s = Math.round((Date.now() - new Date(v).getTime()) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+  const ar = getLang() === 'ar';
+  if (s < 60) return ar ? 'الآن' : 'just now';
+  if (s < 3600) return ar ? `قبل ${Math.floor(s / 60)} د` : `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return ar ? `قبل ${Math.floor(s / 3600)} س` : `${Math.floor(s / 3600)} h ago`;
+  if (s < 86400 * 7) return ar ? `قبل ${Math.floor(s / 86400)} يوم` : `${Math.floor(s / 86400)} d ago`;
   return shortDate(v);
 }
 

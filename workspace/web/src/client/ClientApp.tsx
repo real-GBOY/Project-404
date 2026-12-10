@@ -8,10 +8,12 @@ import { InternalContext, type Internal } from '../internal/context';
 import { DeliverableList, DeliverablePage, FilesPage } from '../internal/views/Files';
 import { RequestsPage } from '../internal/views/Requests';
 import { CalendarPage } from '../internal/views/Calendar';
+import { InvoiceList, InvoicePage } from '../internal/views/Invoices';
 import { groupByMilestone } from '../internal/views/Projects';
 import { NotificationsPage, ProfilePage } from '../internal/views/Account';
 import { useAuth } from '../lib/auth';
 import { REQUEST_STATUS_LABEL, type ClientDashboard, type Ctx, type FileItem, type ProjectDetail, type ProjectSummary, type Update } from '../lib/types';
+import { fmtDate } from '../lib/i18n';
 
 /*
  * The client portal: the company's projects and progress, the files AURIC shares, published deliverables (with
@@ -26,6 +28,7 @@ const NAV: NavItem[] = [
   { key: 'deliverables', label: 'Deliverables', href: '#/deliverables', icon: 'deliverables', short: 'Work' },
   { key: 'files', label: 'Files', href: '#/files', icon: 'files' },
   { key: 'requests', label: 'Requests', href: '#/requests', icon: 'requests' },
+  { key: 'invoices', label: 'Invoices', href: '#/invoices', icon: 'invoice' },
   { key: 'updates', label: 'Updates', href: '#/updates', icon: 'messages' },
   { key: 'profile', label: 'Profile', href: '#/profile', icon: 'user' },
 ];
@@ -55,6 +58,9 @@ export default function ClientApp({ ctx, permissions }: { ctx: Ctx; permissions:
       break;
     case 'calendar':
       screen = <CalendarPage client />;
+      break;
+    case 'invoices':
+      screen = b ? <InvoicePage id={b} /> : <InvoiceList />;
       break;
     case 'requests':
       screen = <RequestsPage focus={b} />;
@@ -105,7 +111,7 @@ function ClientOverview({ ctx }: { ctx: Ctx }) {
   return (
     <>
       <header className="mb-8 flex flex-col gap-3 md:mb-10">
-        <Scramble text={today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} className="lab !text-gold" />
+        <Scramble text={fmtDate((today).toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })} className="lab !text-gold" />
         <TitleReveal className="h1" lines={[<>Hi, {first}<span className="text-gold">.</span></>]} />
       </header>
 

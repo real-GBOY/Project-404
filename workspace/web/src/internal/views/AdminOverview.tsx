@@ -3,6 +3,7 @@ import { AuricMark, Icon } from '../../components/ui';
 import { CountUp, ProgressRing, RiseItem, Scramble, Stagger, TitleReveal } from '../../components/motion/Motion';
 import { ErrorNote, Loading, shortDate, useLoad } from '../kit';
 import type { ProjectSummary } from '../../lib/types';
+import { fmtDate } from '../../lib/i18n';
 
 type Overview = {
   companies: number;
@@ -35,7 +36,7 @@ export default function AdminOverview() {
   return (
     <>
       <header className="mb-8 flex flex-col gap-3 md:mb-10">
-        <Scramble text={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} className="lab !text-gold" />
+        <Scramble text={fmtDate((new Date()).toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })} className="lab !text-gold" />
         <TitleReveal className="h1" lines={[<>Overview<span className="text-gold">.</span></>]} />
       </header>
 

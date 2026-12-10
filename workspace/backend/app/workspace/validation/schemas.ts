@@ -111,3 +111,54 @@ export type ConvertRequestBody = z.infer<typeof convertRequestSchema>;
 
 // ── Calendar ─────────────────────────────────────────────────────────────────
 export const calendarQuerySchema = z.object({ from: date, to: date });
+
+// ── Time tracking ───────────────────────────────────────────────────────────
+const minutes = z.coerce.number().int().min(1, "At least one minute.").max(1440, "At most 24 hours in one entry.");
+export const timeQuerySchema = z.object({
+  projectId: z.string().optional(),
+  taskId: z.string().optional(),
+  userId: z.string().optional(),
+  from: date.optional(),
+  to: date.optional(),
+  unbilled: z.enum(["1", "true"]).optional(),
+});
+export const startTimerSchema = z.object({ projectId: z.string().min(1), taskId: z.string().min(1).nullable().optional(), note: z.string().max(2000).optional(), billable: z.boolean().optional() }).strict();
+export const logTimeSchema = z
+  .object({ projectId: z.string().min(1), taskId: z.string().min(1).nullable().optional(), workDate: date, minutes, note: z.string().max(2000).optional(), billable: z.boolean().optional(), userId: z.string().min(1).optional() })
+  .strict();
+export const updateTimeSchema = z
+  .object({ taskId: z.string().min(1).nullable().optional(), workDate: date.optional(), minutes: minutes.optional(), note: z.string().max(2000).optional(), billable: z.boolean().optional() })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
+export type StartTimerBody = z.infer<typeof startTimerSchema>;
+export type LogTimeBody = z.infer<typeof logTimeSchema>;
+export type UpdateTimeBody = z.infer<typeof updateTimeSchema>;
+
+// ── Invoices ────────────────────────────────────────────────────────────────
+const currency = z.enum(["EGP", "USD", "EUR", "SAR", "AED"]);
+const money = z.coerce.number().min(0).max(100_000_000);
+export const invoiceQuerySchema = z.object({ companyId: z.string().optional(), status: z.enum(["draft", "sent", "paid", "void"]).optional() });
+export const createInvoiceSchema = z
+  .object({ companyId: z.string().min(1), projectId: z.string().min(1).nullable().optional(), currency: currency.optional(), taxRate: z.coerce.number().min(0).max(100).optional(), issueDate: date.optional(), dueDate: date.optional(), notes: z.string().max(4000).optional() })
+  .strict()
+  .refine((v) => !v.issueDate || !v.dueDate || v.dueDate >= v.issueDate, { message: "The due date can't be before the issue date.", path: ["dueDate"] });
+export const updateInvoiceSchema = z
+  .object({ projectId: z.string().min(1).nullable().optional(), currency: currency.optional(), taxRate: z.coerce.number().min(0).max(100).optional(), issueDate: date.optional(), dueDate: date.optional(), notes: z.string().max(4000).optional() })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
+export const invoiceItemSchema = z.object({ description: z.string().trim().min(1).max(500), quantity: z.coerce.number().positive().max(100_000), unitPrice: money }).strict();
+export const updateInvoiceItemSchema = z
+  .object({ description: z.string().trim().min(1).max(500).optional(), quantity: z.coerce.number().positive().max(100_000).optional(), unitPrice: money.optional() })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
+export const billableTimeQuerySchema = z.object({ projectId: z.string().optional(), from: date.optional(), to: date.optional() });
+export const billTimeSchema = z.object({ entryIds: z.array(z.string().min(1)).min(1).max(1000), hourlyRate: money }).strict();
+export type CreateInvoiceBody = z.infer<typeof createInvoiceSchema>;
+export type UpdateInvoiceBody = z.infer<typeof updateInvoiceSchema>;
+export type InvoiceItemBody = z.infer<typeof invoiceItemSchema>;
+export type UpdateInvoiceItemBody = z.infer<typeof updateInvoiceItemSchema>;
+export type BillTimeBody = z.infer<typeof billTimeSchema>;
+
+// ── Approvals by email link ──────────────────────────────────────────────────
+export const approvalDecisionSchema = z.object({ decision: z.enum(["approved", "changes_requested"]), comment: z.string().max(5000).optional() }).strict();
+export type ApprovalDecisionBody = z.infer<typeof approvalDecisionSchema>;

@@ -59,6 +59,8 @@ const PATHS: Record<string, ReactNode> = {
   calendar: <path d="M3 5h14v12H3zM3 8.5h14M7 3v4M13 3v4" />,
   more: <path d="M5 10h.01M10 10h.01M15 10h.01" />,
   edit: <path d="M13.5 3.5l3 3L7 16H4v-3zM11.5 5.5l3 3" />,
+  clock: <><circle cx="10" cy="10" r="7" /><path d="M10 6.2V10l2.6 1.6" /></>,
+  invoice: <><path d="M5 2.8h7.5L15.5 6v11.2l-2-1.2-1.8 1.2-1.7-1.2-1.7 1.2-1.8-1.2-1.5 1.2z" /><path d="M7.5 8h5M7.5 11h5M7.5 14h3" /></>,
   link: <path d="M8.5 11.5a3 3 0 004.2 0l3-3a3 3 0 00-4.2-4.2l-1 1M11.5 8.5a3 3 0 00-4.2 0l-3 3a3 3 0 004.2 4.2l1-1" />,
   company: <path d="M3 17V5l6-2v14M9 7h8v10M5.5 7.5h1M5.5 10.5h1M5.5 13.5h1M12 10h2M12 13h2M2 17h16" />,
   team: <path d="M7 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM2.5 16a4.5 4.5 0 019 0M13.5 9a2 2 0 100-4M14.5 12a3.5 3.5 0 013 4" />,

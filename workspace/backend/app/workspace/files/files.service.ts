@@ -231,6 +231,13 @@ export class FilesService {
     }
   }
 
+  /** The bytes behind a Core file id, for callers that already proved access another way (an approval link). */
+  async contentOf(coreFileId: string) {
+    const auricOrg = await this.auricOrg();
+    const { content } = await withContext({ organizationId: auricOrg }, () => this.storage.getContent({ id: coreFileId }));
+    return content;
+  }
+
   /** The bytes of a file the caller may see. */
   async download(id: string) {
     const row = await readInTenant(() => workspaceDb().selectFrom("workspace_files").select(["id", "core_file_id", "name", "content_type"]).where("id", "=", id).executeTakeFirst());

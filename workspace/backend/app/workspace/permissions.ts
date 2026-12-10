@@ -45,6 +45,14 @@ export const WORKSPACE_PERMISSIONS: PermissionDefinition[] = [
   { action: "read", resource: "company", description: "View client companies." },
   { action: "manage", resource: "company", description: "Create and edit companies, and invite, deactivate or remove their users." },
 
+  // Time tracking (AURIC only; clients never see time)
+  { action: "track", resource: "time", description: "Track your own time on your projects and tasks (timer and manual entries)." },
+  { action: "review", resource: "time", description: "See and correct the team's time on the projects you manage (admins: all)." },
+
+  // Invoices
+  { action: "read", resource: "invoice", description: "View invoices (clients: their company's sent and paid invoices)." },
+  { action: "manage", resource: "invoice", description: "Create, edit, send, mark paid and void invoices, and bill tracked time." },
+
   // AURIC team (AURIC only)
   { action: "read", resource: "team", description: "View AURIC team members." },
   { action: "manage", resource: "team", description: "Invite, change the role of, deactivate or reactivate team members; manage invitations." },
