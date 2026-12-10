@@ -1,0 +1,20 @@
+// MFM Workspace: Prisma datasource & generators.
+//
+// Same split as Atlas and Mizan: Prisma owns schema definition + migration history; its generated
+// types feed Kysely. Prisma Client is NOT used at runtime. MFM's models live in the sibling
+// mfm-*.prisma files and only mirror the hand-written SQL in ../migrations for type generation.
+// Core's baseline tables (users, organizations, roles, files, ...) are created by the copied Core
+// baseline migrations and need no Prisma model here.
+
+datasource db {
+  provider = "postgresql"
+}
+
+generator kysely {
+  provider        = "prisma-kysely"
+  output          = "../../app/mfm/db"
+  fileName        = "schema.ts"
+  importExtension = ".js"
+  dbTypeName      = "MfmTables"
+  banner          = "import type { Json } from \"../../../../../core/kernel/db/json.js\";"
+}
