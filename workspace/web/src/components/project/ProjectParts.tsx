@@ -2,7 +2,8 @@ import { Avatar, Icon } from '../ui';
 import { SunMark } from '../Sun';
 import { ProgressRing, RiseItem } from '../motion/Motion';
 import { StatusPill, shortDate } from '../../internal/kit';
-import type { Milestone, ProjectSummary, TeamMember, Update } from '../../lib/types';
+import type { Attachment, Milestone, ProjectSummary, TeamMember, Update } from '../../lib/types';
+import { Attachments } from '../Attachments';
 
 /*
  * Pieces every project screen shares, for admins, team members and clients alike: the sun and ring for progress,
@@ -109,7 +110,16 @@ export function TeamList({ team, onRemove }: { team: TeamMember[]; onRemove?: (u
 }
 
 /** Milestones on a line: filled when done, ringed when next. */
-export function MilestoneLine({ milestones, onToggle, onRemove }: { milestones: Milestone[]; onToggle?: (m: Milestone) => void; onRemove?: (m: Milestone) => void }) {
+export function MilestoneLine({ milestones, onToggle, onRemove, files, onAttach, busy = false }: {
+  milestones: Milestone[];
+  onToggle?: (m: Milestone) => void;
+  onRemove?: (m: Milestone) => void;
+  /** Files attached to each milestone, by milestone id (only what the viewer may see). */
+  files?: Record<string, Attachment[]>;
+  /** Attach a file to a milestone (managers). */
+  onAttach?: (m: Milestone, file: File) => void;
+  busy?: boolean;
+}) {
   if (!milestones.length) return <p className="copy !text-[14px]">No milestones yet.</p>;
   const nextId = milestones.find((m) => !m.completedAt)?.id;
   return (
@@ -118,7 +128,7 @@ export function MilestoneLine({ milestones, onToggle, onRemove }: { milestones: 
         const done = !!m.completedAt;
         const next = m.id === nextId;
         return (
-          <li key={m.id} className="relative flex items-center justify-between gap-3 py-3">
+          <li key={m.id} className="relative flex flex-wrap items-center justify-between gap-3 py-3">
             <span className={`absolute -left-[31px] top-1/2 h-[12px] w-[12px] -translate-y-1/2 rounded-full border-2 ${done ? 'border-gold bg-gold' : next ? 'border-gold bg-ink' : 'border-[var(--line-strong)] bg-ink'}`} />
             <span className="min-w-0">
               <span className={`block text-[14.5px] ${done ? 'text-muted line-through' : ''}`}>{m.title}</span>
@@ -141,6 +151,11 @@ export function MilestoneLine({ milestones, onToggle, onRemove }: { milestones: 
                 )}
               </span>
             )}
+            {(files?.[m.id]?.length || onAttach) && (
+              <div className="basis-full">
+                <Attachments files={files?.[m.id] ?? []} canAdd={!!onAttach} onAdd={(f) => onAttach?.(m, f)} busy={busy} label={`Files · ${m.title}`} />
+              </div>
+            )}
           </li>
         );
       })}
@@ -148,7 +163,7 @@ export function MilestoneLine({ milestones, onToggle, onRemove }: { milestones: 
   );
 }
 
-export function UpdateList({ updates, showVisibility = false }: { updates: Update[]; showVisibility?: boolean }) {
+export function UpdateList({ updates, showVisibility = false, onPublish }: { updates: Update[]; showVisibility?: boolean; onPublish?: (u: Update) => void }) {
   if (!updates.length) return <p className="copy !text-[14px]">No updates yet.</p>;
   return (
     <ol className="flex flex-col gap-3">
@@ -165,6 +180,9 @@ export function UpdateList({ updates, showVisibility = false }: { updates: Updat
           </div>
           <div className="text-[15px] font-medium">{u.title}</div>
           <p className="mt-1 whitespace-pre-wrap text-[14px] leading-[1.55] text-copy">{u.body}</p>
+          {onPublish && !u.visibleToClient && (
+            <button className="btn btn-line mt-3 !min-h-[32px] !px-3 text-[12.5px]" onClick={() => onPublish(u)}>Share with client</button>
+          )}
         </li>
       ))}
     </ol>

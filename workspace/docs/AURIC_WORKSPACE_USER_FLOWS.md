@@ -50,15 +50,19 @@ Each file is **Internal** (team only) or **Client** (shared with the client). Ch
 
 **Deliverables** (what the client approves):
 1. New deliverable on the project (title, description).
-2. **Add a version** — upload a file or paste a link (v1, v2, v3…).
+2. **Add a version** — upload a file, pick an existing project file, or paste a link (v1, v2, v3…).
 3. **Publish** — only now does the client see it.
 4. Client gives feedback; you add the next version if changes are requested.
 
-**Updates** (news for the client) — on the project: write an update. Team members can draft; only the PM/Admin
-**publishes** it to the client.
+**Updates** (news for the client) — on the project: write an update. Team members post internal updates; the
+PM/Admin can post straight to the client, or press **Share with client** on any internal update later.
 
 **Client requests** — Requests list: **Review** (accept / decline with a note) or **Convert to task** (creates a
-task on the project and links it).
+task on the project and links it; only people on the project can be assigned). Everyone on the project's team is
+notified of a new request and can read it (and its attachments) under **Requests**; the PM/Admin reviews it.
+
+**Milestone files** — on the project, each milestone has **Add a file**. You are asked whether to share it with the
+client (they see it on that milestone) or keep it AURIC-only.
 
 ---
 
@@ -76,7 +80,8 @@ when they are assigned, when a review comes back, and so on.
 - **My Projects** — status, milestones, published updates, team names.
 - **Deliverables** — open a published version → **Approve**, **Request changes**, or **Comment**.
 - **Files** — only files marked *Client*. Download.
-- **Requests** — ask for a **new service**, a **new project**, or a **revision**. They see its status.
+- **Requests** — ask for a **new service**, something on a project, or a **revision**, with **files attached**
+  (briefs, references). They can add more files while the request is open, and see its status.
 - **Updates** — everything AURIC has published to them.
 - **Profile** — their details, sign out everywhere.
 
@@ -112,15 +117,15 @@ Clients never see internal files, draft updates, tasks, other companies, or othe
 | 1 | **Email (SMTP)** not configured | Invitations and notifications are not emailed; links are copied by hand. Needs `AURIC_SMTP_URL` + `AURIC_MAIL_FROM` (e.g. the Zoho mailbox). |
 | 2 | **Change password / forgot password** | No screen for it; password reset depends on email (#1). |
 | 3 | **Deployment** | Not hosted anywhere: needs production database, secrets, HTTPS, CORS, domain, backups. Needs your approval. |
-| 4 | **File storage for production** | Files are saved on this PC (`storage/`). Production should use Cloudflare R2 (`AURIC_FILE_STORAGE_DRIVER=r2`). |
-| 5 | **Removing a client leaves their account active** | They can still sign in (to an empty screen). Should end their sessions / disable the account. |
+| 4 | ~~File storage~~ | Done: files are on Cloudflare R2 (bucket `mizan-files`, prefix `workspace-dev`; tests use `workspace-e2e`). Production should use its own prefix (e.g. `workspace`). |
+| 5 | ~~Removing a client leaves their account active~~ | Fixed: removing someone from their only company deactivates the account and ends their sessions. |
 | 6 | **v3 code not committed** | All of v3 is uncommitted on `feat/workspace-v3`. |
 
 ### Should do soon
 | # | Missing | Note |
 |---|---|---|
 | 7 | One manager per project not enforced in the database | The app enforces it; a database rule would stop bad data. |
-| 8 | Tests write files into the dev `storage/` folder | Tests should use their own temporary folder. |
+| 8 | ~~Tests write files into the dev `storage/` folder~~ | Fixed: browser tests use their own database and R2 prefix (`npm run e2e` in `workspace/web`). |
 | 9 | Activity-log screen for admins | Every change is recorded, but there is no page to browse it. |
 | 10 | Real-time notifications | Currently refresh every 60 s. |
 | 11 | Uploads over 25 MB (video) | Needs direct-to-storage uploads (Core supports presigned uploads; not wired). |
@@ -129,3 +134,12 @@ Clients never see internal files, draft updates, tasks, other companies, or othe
 
 ### Nice to have
 Arabic interface, invoices/billing, time tracking, calendar view of milestones, client approvals by email link.
+
+---
+
+## 7. Automated end-to-end test
+
+`npm run e2e` in `workspace/web` runs all of the above in a real browser (Playwright), on a throw-away database and
+Cloudflare R2 (`workspace-e2e/`): 21 steps covering setup and invitations, the task review cycle, files and
+deliverables, updates, requests with attachments, milestone files, and the access boundaries between roles and
+companies. `E2E_STORAGE=local npm run e2e` keeps files on disk instead.

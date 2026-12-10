@@ -147,10 +147,14 @@ export class PeopleService {
 
   async removeCompanyUser(companyId: string, userId: string, actorId: string) {
     const { company } = await this.companyUser(companyId, userId);
-    await runAsSystem(async () => {
+    const leftWithNothing = await runAsSystem(async () => {
       await this.rbac.removeRole(userId, "client_user", company.client_organization_id).catch(() => undefined);
       await this.orgs.removeMember(company.client_organization_id, userId, actorId);
+      const r = await sql<{ n: number }>`select count(*)::int as n from organization_members where user_id = ${userId}`.execute(systemDb());
+      return (r.rows[0]?.n ?? 0) === 0;
     });
+    // Someone who belongs to no company any more should not keep a working account or open sessions.
+    if (leftWithNothing) await this.accounts.setActive(userId, false, actorId);
   }
 
   // ── The AURIC team ─────────────────────────────────────────────────────────

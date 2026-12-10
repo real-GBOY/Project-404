@@ -39,8 +39,13 @@ model workspace_task_comments {
 model workspace_files {
   id               String   @id
   organization_id  String
-  project_id       String
+  /// Null only for an attachment on a request that has no project yet.
+  project_id       String?
   task_id          String?
+  /// An attachment on a client request.
+  request_id       String?
+  /// A file attached to a milestone.
+  milestone_id     String?
   /// The Core `files` row holding the bytes (kept in the AURIC organization).
   core_file_id     String
   name             String

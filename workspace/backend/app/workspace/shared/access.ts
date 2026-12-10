@@ -41,6 +41,14 @@ export async function managersOf(projectId: string): Promise<string[]> {
   return r.rows.map((x) => x.user_id);
 }
 
+/** Everyone working on a project: its managers and team (for notifications). Only for projects already reached. */
+export async function teamOf(projectId: string): Promise<string[]> {
+  const r = await sql<{ user_id: string }>`
+    select m.user_id from workspace_project_members m join users u on u.id = m.user_id
+     where m.project_id = ${projectId} and u.status = 'active'`.execute(systemDb());
+  return r.rows.map((x) => x.user_id);
+}
+
 /** Active client users of a company organization (for notifications about published work). */
 export async function clientUsersOf(organizationId: string): Promise<string[]> {
   const r = await sql<{ user_id: string }>`

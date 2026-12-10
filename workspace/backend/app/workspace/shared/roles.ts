@@ -94,7 +94,7 @@ export const WORKSPACE_ROLES: RoleSeed[] = [
     name: "Team Member",
     description: "Works on assigned tasks: sees their projects and files, updates and submits their tasks.",
     permissionKeys: [
-      ...has("read:project", "read:update", "create:update", "read:task", "update:task", "read:project_file", "upload:project_file", "read:deliverable"),
+      ...has("read:project", "read:update", "create:update", "read:task", "update:task", "read:project_file", "upload:project_file", "read:deliverable", "read:request"),
       "read:organization",
     ],
   },

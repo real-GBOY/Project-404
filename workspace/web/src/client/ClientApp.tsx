@@ -7,9 +7,10 @@ import { ErrorNote, Loading, Panel, StatusPill, ago, shortDate, useLoad } from '
 import { InternalContext, type Internal } from '../internal/context';
 import { DeliverableList, DeliverablePage, FilesPage } from '../internal/views/Files';
 import { RequestsPage } from '../internal/views/Requests';
+import { groupByMilestone } from '../internal/views/Projects';
 import { NotificationsPage, ProfilePage } from '../internal/views/Account';
 import { useAuth } from '../lib/auth';
-import { REQUEST_STATUS_LABEL, type ClientDashboard, type Ctx, type ProjectDetail, type ProjectSummary, type Update } from '../lib/types';
+import { REQUEST_STATUS_LABEL, type ClientDashboard, type Ctx, type FileItem, type ProjectDetail, type ProjectSummary, type Update } from '../lib/types';
 
 /*
  * The client portal: the company's projects and progress, the files AURIC shares, published deliverables (with
@@ -215,6 +216,9 @@ function ClientProjects() {
 
 function ClientProject({ id }: { id: string }) {
   const { data: p, error, loading, reload } = useLoad<ProjectDetail>(`/workspace/projects/${id}`);
+  // Files AURIC shared on milestones (row-level security returns only what this client may see).
+  const files = useLoad<FileItem[]>(`/workspace/files?projectId=${id}`);
+  const milestoneFiles = useMemo(() => groupByMilestone(files.data ?? []), [files.data]);
   if (loading && !p) return <Loading what="Loading project" />;
   if (error || !p) return <ErrorNote message={error ?? 'Project not found.'} retry={reload} />;
   return (
@@ -247,7 +251,7 @@ function ClientProject({ id }: { id: string }) {
         <div className="flex flex-col gap-6">
           <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
             <h2 className="h3 mb-4">Milestones</h2>
-            <MilestoneLine milestones={p.milestones} />
+            <MilestoneLine milestones={p.milestones} files={milestoneFiles} />
           </RiseItem>
           <RiseItem><FilesPage projectId={p.id} embedded /></RiseItem>
           <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">

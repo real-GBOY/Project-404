@@ -83,9 +83,11 @@ export type TaskSummary = {
 export type TaskComment = { id: string; kind: 'comment' | 'submission' | 'approval' | 'revision_request'; body: string; authorId: string; authorName: string; createdAt: string };
 export type FileItem = {
   id: string;
-  projectId: string;
-  projectName?: string;
+  projectId: string | null;
+  projectName?: string | null;
   taskId?: string | null;
+  requestId?: string | null;
+  milestoneId?: string | null;
   name: string;
   contentType: string;
   byteSize: number;
@@ -129,7 +131,11 @@ export type RequestItem = {
   reviewNote: string;
   taskId: string | null;
   createdAt: string;
+  files?: Attachment[];
 };
+
+/** A file attached to a request or a milestone. */
+export type Attachment = { id: string; name: string; contentType: string; byteSize: number; createdAt: string };
 
 export type Notice = { id: string; type: string; title: string; body: string; readAt: string | null; createdAt: string; data?: { link?: string } | null };
 

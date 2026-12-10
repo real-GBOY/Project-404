@@ -7,7 +7,8 @@ import { ErrorNote, Field, Loading, STATUS_OPTIONS, del, patch, post, put, useAc
 import { TaskList } from './Tasks';
 import { DeliverableList, FilesPage } from './Files';
 import { useInternal } from '../context';
-import type { Company, Person, ProjectDetail, ProjectStatus, ProjectSummary } from '../../lib/types';
+import type { Attachment, Company, FileItem, Person, ProjectDetail, ProjectStatus, ProjectSummary } from '../../lib/types';
+import { uploadFile } from '../../lib/api';
 
 const KINDS = ['website', 'app', 'system', 'design', 'video', 'content', 'strategy', 'other'] as const;
 const FILTERS: [ProjectStatus | 'all', string][] = [['all', 'All'], ...STATUS_OPTIONS.map(([v, l]) => [v, l] as [ProjectStatus, string])];
@@ -119,8 +120,10 @@ function NewProject({ onClose }: { onClose: () => void }) {
 export function ProjectPage({ id }: { id: string }) {
   const { can } = useInternal();
   const { data: p, error, loading, reload } = useLoad<ProjectDetail>(`/workspace/projects/${id}`);
+  const projectFiles = useLoad<FileItem[]>(`/workspace/files?projectId=${id}`);
   const { act, busy } = useAct();
   const [editing, setEditing] = useState(false);
+  const milestoneFiles = useMemo(() => groupByMilestone(projectFiles.data ?? []), [projectFiles.data]);
   // Permission says what the role may do; the server also says whether this person manages this project.
   const canEdit = can('update:project') && (p?.canManage ?? false);
   const canTeam = can('manage_team:project') && (p?.canManage ?? false);
@@ -164,7 +167,13 @@ export function ProjectPage({ id }: { id: string }) {
           <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
             <h2 className="h3 mb-4">Updates</h2>
             {can('create:update') && <PostUpdate projectId={p.id} canPublish={can('publish:update')} onPosted={reload} />}
-            <UpdateList updates={p.updates} showVisibility />
+            <UpdateList
+              updates={p.updates}
+              showVisibility
+              onPublish={can('publish:update') && p.canManage ? (u) => {
+                if (window.confirm(`Share "${u.title}" with the client? They will see it on their project.`)) void act(() => post(`/workspace/updates/${u.id}/publish`), 'Update shared with the client.', reload);
+              } : undefined}
+            />
           </RiseItem>
         </div>
         <div className="flex flex-col gap-6">
@@ -179,6 +188,12 @@ export function ProjectPage({ id }: { id: string }) {
               milestones={p.milestones}
               onToggle={canEdit ? (m) => void act(() => patch(`/workspace/projects/milestones/${m.id}`, { done: !m.completedAt }), m.completedAt ? 'Milestone reopened.' : 'Milestone done.', reload) : undefined}
               onRemove={canEdit ? (m) => void act(() => del(`/workspace/projects/milestones/${m.id}`), 'Milestone deleted.', reload) : undefined}
+              files={milestoneFiles}
+              busy={busy}
+              onAttach={canEdit && can('upload:project_file') ? (m, file) => {
+                const shared = can('share:project_file') && window.confirm(`Share "${file.name}" with the client?\n\nOK: the client sees it on this milestone.\nCancel: AURIC only.`);
+                void act(() => uploadFile(`/workspace/projects/${p.id}/files`, file, { milestoneId: m.id, visibility: shared ? 'client' : 'internal' }), shared ? 'File shared on the milestone.' : 'File attached (AURIC only).', projectFiles.reload);
+              } : undefined}
             />
             {canEdit && <MilestoneForm projectId={p.id} onDone={reload} />}
           </RiseItem>
@@ -348,4 +363,11 @@ function PostUpdate({ projectId, canPublish, onPosted }: { projectId: string; ca
       </div>
     </form>
   );
+}
+
+/** Files attached to milestones, by milestone id. */
+export function groupByMilestone(files: FileItem[]): Record<string, Attachment[]> {
+  const out: Record<string, Attachment[]> = {};
+  for (const f of files) if (f.milestoneId) (out[f.milestoneId] ??= []).push({ id: f.id, name: f.name, contentType: f.contentType, byteSize: f.byteSize, createdAt: f.createdAt });
+  return out;
 }

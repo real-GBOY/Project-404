@@ -40,21 +40,23 @@ export class FilesService {
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
 
-  async list(filter: { projectId?: string; visibility?: FileVisibility }) {
+  async list(filter: { projectId?: string; visibility?: FileVisibility; requestIds?: string[]; milestoneIds?: string[] }) {
     return readInTenant(async () => {
       let q = workspaceDb()
         .selectFrom("workspace_files as f")
-        .innerJoin("workspace_projects as p", "p.id", "f.project_id")
-        .select(["f.id", "f.project_id", "f.task_id", "f.name", "f.content_type", "f.byte_size", "f.description", "f.visibility", "f.uploaded_by", "f.created_at", "p.name as project_name"]);
+        .leftJoin("workspace_projects as p", "p.id", "f.project_id")
+        .select(["f.id", "f.project_id", "f.task_id", "f.request_id", "f.milestone_id", "f.name", "f.content_type", "f.byte_size", "f.description", "f.visibility", "f.uploaded_by", "f.created_at", "p.name as project_name"]);
       if (filter.projectId) q = q.where("f.project_id", "=", filter.projectId);
       if (filter.visibility) q = q.where("f.visibility", "=", filter.visibility);
+      if (filter.requestIds) q = filter.requestIds.length ? q.where("f.request_id", "in", filter.requestIds) : q.where(sql<boolean>`false`);
+      if (filter.milestoneIds) q = filter.milestoneIds.length ? q.where("f.milestone_id", "in", filter.milestoneIds) : q.where(sql<boolean>`false`);
       const rows = await q.orderBy("f.created_at", "desc").limit(500).execute();
       const names = await namesFor(rows.map((r) => r.uploaded_by));
       return rows.map((r) => ({ ...camel(r), byteSize: Number(r.byte_size), uploadedByName: names.get(r.uploaded_by)?.name ?? "AURIC" }));
     });
   }
 
-  async upload(projectId: string, file: UploadedFile, opts: { visibility?: "internal" | "client"; taskId?: string; description?: string }, p: Principal) {
+  async upload(projectId: string, file: UploadedFile, opts: { visibility?: "internal" | "client"; taskId?: string; milestoneId?: string; description?: string }, p: Principal) {
     if (!file.content.length) throw ValidationError("workspace.empty_file", "The file is empty.");
     const visibility = opts.visibility ?? "internal";
     // Check access before any byte is stored.
@@ -66,6 +68,10 @@ export class FilesService {
       if (opts.taskId) {
         const task = await workspaceDb().selectFrom("workspace_tasks").select(["id", "project_id"]).where("id", "=", opts.taskId).executeTakeFirst();
         if (!task || task.project_id !== projectId) throw NotFound("workspace.task_not_found", "Task not found on this project.");
+      }
+      if (opts.milestoneId) {
+        const m = await workspaceDb().selectFrom("workspace_milestones").select(["id", "project_id"]).where("id", "=", opts.milestoneId).executeTakeFirst();
+        if (!m || m.project_id !== projectId) throw NotFound("workspace.milestone_not_found", "Milestone not found on this project.");
       }
       return { project };
     });
@@ -86,6 +92,7 @@ export class FilesService {
             organization_id: project.organization_id,
             project_id: projectId,
             task_id: opts.taskId ?? null,
+            milestone_id: opts.milestoneId ?? null,
             core_file_id: ref.id,
             name: file.filename,
             content_type: ref.contentType,
@@ -106,6 +113,53 @@ export class FilesService {
     }
   }
 
+  /**
+   * Attach a file to a request. The client who sent the request (always shared with their company), or the project's
+   * manager or an admin. Row-level security enforces the same: a client can attach only to their own request.
+   */
+  async attachToRequest(requestId: string, file: UploadedFile, p: Principal) {
+    if (!file.content.length) throw ValidationError("workspace.empty_file", "The file is empty.");
+    const request = await readInTenant(() =>
+      workspaceDb().selectFrom("workspace_requests").select(["id", "organization_id", "project_id", "created_by", "status"]).where("id", "=", requestId).executeTakeFirst(),
+    );
+    if (!request) throw NotFound("workspace.request_not_found", "Request not found.");
+    const staff = can(p, "review:request");
+    if (!staff && request.created_by !== p.userId) throw Forbidden("workspace.cannot_attach", "You can add files only to your own requests.");
+    if (staff && request.project_id && !(await managesProject(p, request.project_id))) throw Forbidden("workspace.cannot_attach", "Only this project's manager or an administrator can add files here.");
+    if (request.status === "rejected" || request.status === "converted") throw Conflict("workspace.request_closed", "This request is closed.");
+
+    const auricOrg = await this.auricOrg();
+    const ref = await withContext({ organizationId: auricOrg }, () =>
+      this.storage.upload({ content: file.content, originalName: file.filename, contentType: file.mimetype || "application/octet-stream", visibility: "private" }),
+    );
+    try {
+      return await this.uow.transaction(async () => {
+        const row = await workspaceDb()
+          .insertInto("workspace_files")
+          .values({
+            id: workspaceId("wfl"),
+            organization_id: request.organization_id,
+            project_id: request.project_id,
+            request_id: request.id,
+            core_file_id: ref.id,
+            name: file.filename,
+            content_type: ref.contentType,
+            byte_size: ref.byteSize,
+            description: "",
+            visibility: "client",
+            uploaded_by: p.userId,
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+        await this.audit.record({ actorId: p.userId, action: "workspace.request.file_attached", resourceType: "workspace_request", resourceId: request.id, after: { fileId: row.id, name: row.name } });
+        return { ...camel(row), byteSize: Number(row.byte_size) };
+      });
+    } catch (e) {
+      await withContext({ organizationId: auricOrg }, () => this.storage.delete({ id: ref.id })).catch(() => undefined);
+      throw e;
+    }
+  }
+
   /** The bytes of a file the caller may see. */
   async download(id: string) {
     const row = await readInTenant(() => workspaceDb().selectFrom("workspace_files").select(["id", "core_file_id", "name", "content_type"]).where("id", "=", id).executeTakeFirst());
@@ -120,6 +174,7 @@ export class FilesService {
     return this.uow.transaction(async () => {
       const f = await workspaceDb().selectFrom("workspace_files").selectAll().where("id", "=", id).executeTakeFirst();
       if (!f) throw NotFound("workspace.file_not_found", "File not found.");
+      if (!f.project_id || f.request_id) throw Conflict("workspace.request_file", "Files attached to a request are always shared with the client.");
       if (!(await managesProject(p, f.project_id))) throw Forbidden("workspace.cannot_share", "Only this project's manager or an administrator can change who sees this file.");
       if (f.visibility === "deliverable") throw Conflict("workspace.file_in_deliverable", "This file belongs to a deliverable; publishing the deliverable decides who sees it.");
       const after = await workspaceDb().updateTable("workspace_files").set({ visibility }).where("id", "=", id).returningAll().executeTakeFirstOrThrow();
@@ -133,7 +188,7 @@ export class FilesService {
     const coreFileId = await this.uow.transaction(async () => {
       const f = await workspaceDb().selectFrom("workspace_files").selectAll().where("id", "=", id).executeTakeFirst();
       if (!f) throw NotFound("workspace.file_not_found", "File not found.");
-      const manager = await managesProject(p, f.project_id);
+      const manager = f.project_id ? await managesProject(p, f.project_id) : can(p, "manage:company");
       if (!manager && !(f.uploaded_by === p.userId && f.visibility === "internal")) throw Forbidden("workspace.cannot_delete_file", "You cannot delete this file.");
       const used = await workspaceDb().selectFrom("workspace_deliverable_versions").select("id").where("file_id", "=", id).executeTakeFirst();
       if (used) throw Conflict("workspace.file_in_deliverable", "This file is part of a deliverable version and cannot be deleted.");

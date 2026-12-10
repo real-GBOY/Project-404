@@ -128,7 +128,7 @@ export class FilesController {
     const description = field("description");
     if (description && description.length > 2000) throw ValidationError("workspace.description_long", "Keep the description under 2000 characters.");
     const content = await part.toBuffer();
-    return this.files.upload(projectId, { content, filename: part.filename, mimetype: part.mimetype }, { visibility: visibility as "internal" | "client" | undefined, taskId: field("taskId"), description }, u);
+    return this.files.upload(projectId, { content, filename: part.filename, mimetype: part.mimetype }, { visibility: visibility as "internal" | "client" | undefined, taskId: field("taskId"), milestoneId: field("milestoneId"), description }, u);
   }
 
   /** Download a file the caller may see (streams through the API; never a public link). */
@@ -202,7 +202,19 @@ export class DeliverablesController {
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller("workspace/requests")
 export class RequestsController {
-  constructor(private readonly requests: RequestsService) {}
+  constructor(
+    private readonly requests: RequestsService,
+    private readonly files: FilesService,
+  ) {}
+
+  /** Attach a file to a request: the client who sent it, or the project's manager or an admin. */
+  @Post(":id/files") @HttpCode(201) @RequirePermission("read", "request")
+  async attach(@Param("id") id: string, @Req() req: FastifyRequest, @CurrentUser() u: Principal) {
+    const part = await req.file();
+    if (!part) throw ValidationError("workspace.no_file", "Send the file as multipart/form-data.");
+    const content = await part.toBuffer();
+    return this.files.attachToRequest(id, { content, filename: part.filename, mimetype: part.mimetype }, u);
+  }
 
   @Get() @RequirePermission("read", "request")
   list(@Query(ZodQuery(requestQuerySchema)) q: { projectId?: string; status?: string }) {

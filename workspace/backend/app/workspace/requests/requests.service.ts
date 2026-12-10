@@ -9,7 +9,7 @@ import { workspaceDb } from "../db/executor.js";
 import { workspaceId } from "../shared/ids.js";
 import { Notifier } from "../shared/notifier.js";
 import { camel, currentOrg, namesFor } from "../shared/support.js";
-import { adminsOf, isAdmin, managersOf, managesProject, visibleProject } from "../shared/access.js";
+import { adminsOf, isAdmin, managesProject, teamOf, visibleProject } from "../shared/access.js";
 import { TasksService, type TaskPriority } from "../tasks/tasks.service.js";
 
 type Kind = "new_service" | "project" | "revision";
@@ -29,7 +29,7 @@ export class RequestsService {
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
 
-  /** Clients: their company's requests. Admins: all. Managers: requests on their projects. (Row-level security.) */
+  /** Clients: their company's requests. Admins: all. A project's team: requests on their projects. (Row-level security.) */
   async list(filter: { projectId?: string; status?: string }) {
     return readInTenant(async () => {
       let q = workspaceDb()
@@ -40,7 +40,21 @@ export class RequestsService {
       if (filter.status) q = q.where("r.status", "=", filter.status as never);
       const rows = await q.orderBy("r.created_at", "desc").limit(300).execute();
       const names = await namesFor(rows.flatMap((r) => [r.created_by, r.reviewed_by]));
-      return rows.map((r) => ({ ...camel(r), createdByName: names.get(r.created_by)?.name ?? "Client", reviewedByName: r.reviewed_by ? (names.get(r.reviewed_by)?.name ?? "AURIC") : null }));
+      // Attachments, read under the same row-level security (a file the caller may not see is not listed).
+      const files = rows.length
+        ? await workspaceDb()
+            .selectFrom("workspace_files")
+            .select(["id", "request_id", "name", "content_type", "byte_size", "uploaded_by", "created_at"])
+            .where("request_id", "in", rows.map((r) => r.id))
+            .orderBy("created_at", "asc")
+            .execute()
+        : [];
+      return rows.map((r) => ({
+        ...camel(r),
+        createdByName: names.get(r.created_by)?.name ?? "Client",
+        reviewedByName: r.reviewed_by ? (names.get(r.reviewed_by)?.name ?? "AURIC") : null,
+        files: files.filter((f) => f.request_id === r.id).map((f) => ({ id: f.id, name: f.name, contentType: f.content_type, byteSize: Number(f.byte_size), createdAt: f.created_at })),
+      }));
     });
   }
 
@@ -73,7 +87,8 @@ export class RequestsService {
       await this.audit.record({ actorId: p.userId, action: "workspace.request.submitted", resourceType: "workspace_request", resourceId: row.id, after: { kind: row.kind, projectId: row.project_id } });
       return { row, projectName };
     });
-    const to = r.row.project_id ? await managersOf(r.row.project_id) : [];
+    // The people working on the project hear about it (its manager and team); a request with no project goes to admins.
+    const to = r.row.project_id ? await teamOf(r.row.project_id) : [];
     await this.notifier.notify(to.length ? to : await adminsOf(), { type: "workspace.request.submitted", title: "New client request", body: `${r.row.title}${r.projectName ? ` (${r.projectName})` : ""}`, link: `#/requests/${r.row.id}` }, p.userId);
     return camel(r.row);
   }

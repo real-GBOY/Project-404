@@ -179,8 +179,19 @@ export type workspace_task_comments = {
 export type workspace_files = {
   id: string;
   organization_id: string;
-  project_id: string;
+  /**
+   * Null only for an attachment on a request that has no project yet.
+   */
+  project_id: string | null;
   task_id: string | null;
+  /**
+   * An attachment on a client request.
+   */
+  request_id: string | null;
+  /**
+   * A file attached to a milestone.
+   */
+  milestone_id: string | null;
   /**
    * The Core `files` row holding the bytes (kept in the AURIC organization).
    */

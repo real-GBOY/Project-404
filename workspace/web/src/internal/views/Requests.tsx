@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { ErrorNote, Field, Loading, Panel, StatusPill, ago, post, useAct, useLoad } from '../kit';
+import { uploadFile } from '../../lib/api';
+import { Attachments } from '../../components/Attachments';
 import { useInternal } from '../context';
-import { REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type Person, type ProjectSummary, type RequestItem, type RequestKind } from '../../lib/types';
+import { REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type ProjectDetail, type ProjectSummary, type RequestItem, type RequestKind } from '../../lib/types';
 
 /*
  * Client requests. A client submits a request (a new service, something on a project, a revision) and follows it.
@@ -59,6 +61,12 @@ function RequestRow({ r, client, canReview, onDone, expanded }: { r: RequestItem
         <div className="mt-3 flex flex-col gap-3 pl-1">
           {r.body && <p className="whitespace-pre-wrap text-[14.5px] leading-[1.6] text-copy">{r.body}</p>}
           {r.reviewNote && <p className="rounded-[6px] border border-[var(--line)] bg-ink p-3 text-[14px]"><span className="lab mr-2 !text-gold">AURIC</span>{r.reviewNote}</p>}
+          <Attachments
+            files={r.files ?? []}
+            canAdd={(client || canReview) && (r.status === 'submitted' || r.status === 'under_review')}
+            onAdd={(file) => void act(() => uploadFile(`/workspace/requests/${r.id}/files`, file), 'File attached.', onDone)}
+            busy={busy}
+          />
           {r.taskId && !client && <a className="text-[13.5px] text-gold" href={`#/tasks/${r.taskId}`}>Open the task →</a>}
           {canReview && (
             <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-3">
@@ -79,7 +87,9 @@ function RequestRow({ r, client, canReview, onDone, expanded }: { r: RequestItem
 }
 
 function ConvertSheet({ r, onClose, onDone }: { r: RequestItem; onClose: () => void; onDone: () => void }) {
-  const team = useLoad<Pick<Person, 'userId' | 'name' | 'status'>[]>('/workspace/team');
+  // Only people on this request's project can take the task.
+  const project = useLoad<ProjectDetail>(`/workspace/projects/${r.projectId}`);
+  const team = { data: project.data?.team };
   const { act, busy } = useAct();
   const [title, setTitle] = useState(r.title);
   const [assigneeId, setAssigneeId] = useState('');
@@ -100,7 +110,7 @@ function ConvertSheet({ r, onClose, onDone }: { r: RequestItem; onClose: () => v
           <Field label="Assign to">
             <Select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} placeholder="Unassigned" aria-label="Assignee">
               <option value="">Unassigned</option>
-              {(team.data ?? []).filter((p) => p.status !== 'disabled').map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}
+              {(team.data ?? []).map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}
             </Select>
           </Field>
           <Field label="Deadline"><input type="date" className="field" value={dueOn} onChange={(e) => setDueOn(e.target.value)} /></Field>
@@ -116,6 +126,7 @@ function NewRequest({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   const projects = useLoad<ProjectSummary[]>('/workspace/projects');
   const { act, busy } = useAct();
   const [f, setF] = useState({ kind: 'project' as RequestKind, projectId: '', title: '', body: '' });
+  const [files, setFiles] = useState<File[]>([]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
   const needsProject = f.kind !== 'new_service';
   return (
@@ -125,7 +136,11 @@ function NewRequest({ onClose, onDone }: { onClose: () => void; onDone: () => vo
         className="flex flex-col gap-5 p-6"
         onSubmit={async (e) => {
           e.preventDefault();
-          const ok = await act(() => post('/workspace/requests', { kind: f.kind, title: f.title, body: f.body, ...(f.projectId ? { projectId: f.projectId } : {}) }), 'Request sent to AURIC.', onDone);
+          const ok = await act(async () => {
+            const created = (await post('/workspace/requests', { kind: f.kind, title: f.title, body: f.body, ...(f.projectId ? { projectId: f.projectId } : {}) })) as { id: string };
+            for (const file of files) await uploadFile(`/workspace/requests/${created.id}/files`, file);
+            return created;
+          }, files.length ? `Request sent with ${files.length} file${files.length > 1 ? 's' : ''}.` : 'Request sent to AURIC.', onDone);
           if (ok) onClose();
         }}
       >
@@ -145,9 +160,14 @@ function NewRequest({ onClose, onDone }: { onClose: () => void; onDone: () => vo
         )}
         <Field label="Title"><input className="field" value={f.title} onChange={set('title')} required maxLength={200} /></Field>
         <Field label="Details"><textarea className="field min-h-[130px]" value={f.body} onChange={set('body')} maxLength={10000} placeholder="What you need, by when, anything helpful" /></Field>
+        <Field label="Attach files (optional)" hint="Briefs, references, screenshots. Up to 25 MB each.">
+          <input type="file" multiple className="field !py-2" aria-label="Attach files" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+        </Field>
+        {files.length > 0 && <ul className="-mt-2 flex flex-col gap-1 text-[13px] text-muted">{files.map((x) => <li key={x.name}>{x.name}</li>)}</ul>}
         <button className="btn btn-gold self-start" disabled={busy || !f.title.trim() || (needsProject && !f.projectId)}>Send request</button>
         <p className="text-[12.5px] text-muted">AURIC reviews every request and answers here.</p>
       </form>
     </Sheet>
   );
 }
+

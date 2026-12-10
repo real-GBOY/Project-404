@@ -289,6 +289,30 @@ export class ProjectsService {
     });
   }
 
+  /**
+   * Share an internal update with the client. Needs publish:update; row-level security limits it to admins and the
+   * project's manager. Publishing twice is a no-op that returns the update as it is.
+   */
+  async publishUpdate(updateId: string, p: Principal) {
+    if (!can(p, "publish:update")) throw Forbidden("workspace.cannot_publish", "You cannot share updates with the client.");
+    return this.uow.transaction(async () => {
+      const db = workspaceDb();
+      const existing = await db.selectFrom("workspace_updates").selectAll().where("id", "=", updateId).executeTakeFirst();
+      if (!existing) throw NotFound("workspace.update_not_found", "Update not found.");
+      if (existing.published_at) return { ...camel(existing), visibleToClient: true };
+      const now = new Date();
+      const u = await db
+        .updateTable("workspace_updates")
+        .set({ published_at: now, published_by: p.userId, updated_at: now })
+        .where("id", "=", updateId)
+        .returningAll()
+        .executeTakeFirst();
+      if (!u) throw Forbidden("workspace.cannot_publish", "Only the project manager or an administrator can share this update.");
+      await this.audit.record({ actorId: p.userId, action: "workspace.update.published", resourceType: "workspace_update", resourceId: u.id, after: { visibleToClient: true } });
+      return { ...camel(u), visibleToClient: true };
+    });
+  }
+
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   private async require(id: string) {
