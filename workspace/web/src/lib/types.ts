@@ -137,7 +137,7 @@ export type RequestItem = {
 };
 
 /** A file attached to a request or a milestone. */
-export type Attachment = { id: string; name: string; contentType: string; byteSize: number; createdAt: string };
+export type Attachment = { id: string; name: string; contentType: string; byteSize: number; createdAt: string; visibility?: 'internal' | 'client' | 'deliverable'; canEdit?: boolean };
 
 export type Notice = { id: string; type: string; title: string; body: string; readAt: string | null; createdAt: string; data?: { link?: string } | null };
 

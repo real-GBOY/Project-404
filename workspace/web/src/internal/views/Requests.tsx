@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
 import { Select } from '../../components/Select';
+import { DatePicker } from '../../components/DatePicker';
 import { ErrorNote, Field, Loading, Panel, StatusPill, ago, post, useAct, useLoad } from '../kit';
 import { uploadFile } from '../../lib/api';
 import { Attachments } from '../../components/Attachments';
@@ -115,7 +116,7 @@ function ConvertSheet({ r, onClose, onDone }: { r: RequestItem; onClose: () => v
               {people.map((p) => <option key={p.userId} value={p.userId}>{p.name}{project.data && !onTeam.has(p.userId) ? ' · joins the project' : ''}</option>)}
             </Select>
           </Field>
-          <Field label="Deadline"><input type="date" className="field" value={dueOn} onChange={(e) => setDueOn(e.target.value)} /></Field>
+          <Field label="Deadline"><DatePicker value={dueOn} onChange={(e) => setDueOn(e.target.value)} aria-label="Deadline" /></Field>
         </div>
         <p className="text-[13px] text-muted">The request's text becomes the task's instructions. The client sees the request as "converted"; the task itself stays internal.</p>
         <button className="btn btn-gold self-start" disabled={busy || !title.trim()}>Create task</button>

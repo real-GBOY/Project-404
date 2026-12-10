@@ -1,6 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { E2E_ADMIN } from '../playwright.config';
-import { go, pick, sheet, signIn } from './helpers';
+import { go, pick, pickDate, sheet, signIn } from './helpers';
 
 /*
  * The whole AURIC Workspace, end to end, the way people use it (docs/AURIC_WORKSPACE_USER_FLOWS.md):
@@ -110,7 +110,7 @@ test('4. admin creates the project with its manager, team and a milestone', asyn
   await expect(admin.getByText('Front-end engineer')).toBeVisible();
 
   await admin.getByLabel('Milestone title').fill('Design signed off');
-  await admin.getByLabel('Due date').fill('2027-01-15');
+  await pickDate(admin, 'Due date', '2027-01-15');
   await admin.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(admin.getByText('Design signed off', { exact: true })).toBeVisible();
 });

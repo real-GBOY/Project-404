@@ -108,3 +108,6 @@ export type CreateTaskBody = z.infer<typeof createTaskSchema>;
 export type UpdateTaskBody = z.infer<typeof updateTaskSchema>;
 export type CreateRequestBody = z.infer<typeof createRequestSchema>;
 export type ConvertRequestBody = z.infer<typeof convertRequestSchema>;
+
+// ── Calendar ─────────────────────────────────────────────────────────────────
+export const calendarQuerySchema = z.object({ from: date, to: date });

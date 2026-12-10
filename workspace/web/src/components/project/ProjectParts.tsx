@@ -110,7 +110,7 @@ export function TeamList({ team, onRemove, canRemove }: { team: TeamMember[]; on
 }
 
 /** Milestones on a line: filled when done, ringed when next. */
-export function MilestoneLine({ milestones, onToggle, onRemove, files, onAttach, busy = false }: {
+export function MilestoneLine({ milestones, onToggle, onRemove, files, onAttach, onDetach, showVisibility = false, busy = false }: {
   milestones: Milestone[];
   onToggle?: (m: Milestone) => void;
   onRemove?: (m: Milestone) => void;
@@ -118,6 +118,10 @@ export function MilestoneLine({ milestones, onToggle, onRemove, files, onAttach,
   files?: Record<string, Attachment[]>;
   /** Attach a file to a milestone (managers). */
   onAttach?: (m: Milestone, file: File) => void;
+  /** Take a file off its milestone. */
+  onDetach?: (f: Attachment) => void;
+  /** Staff: show whether the client sees each file. */
+  showVisibility?: boolean;
   busy?: boolean;
 }) {
   if (!milestones.length) return <p className="copy !text-[14px]">No milestones yet.</p>;
@@ -153,7 +157,7 @@ export function MilestoneLine({ milestones, onToggle, onRemove, files, onAttach,
             )}
             {(files?.[m.id]?.length || onAttach) && (
               <div className="basis-full">
-                <Attachments files={files?.[m.id] ?? []} canAdd={!!onAttach} onAdd={(f) => onAttach?.(m, f)} busy={busy} label={`Files · ${m.title}`} />
+                <Attachments files={files?.[m.id] ?? []} canAdd={!!onAttach} onAdd={(f) => onAttach?.(m, f)} onDetach={onDetach} showVisibility={showVisibility} busy={busy} label="Files" />
               </div>
             )}
           </li>

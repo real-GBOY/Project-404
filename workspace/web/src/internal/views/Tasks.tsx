@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Avatar, Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
 import { Select } from '../../components/Select';
+import { DatePicker } from '../../components/DatePicker';
 import { RiseItem, Stagger } from '../../components/motion/Motion';
 import { ErrorNote, Field, Loading, Panel, StatusPill, ago, del, overdue, patch, post, shortDate, useAct, useLoad } from '../kit';
 import { useInternal } from '../context';
@@ -140,7 +141,7 @@ function NewTask({ projectId, onClose, onDone }: { projectId?: string; onClose: 
               {(Object.keys(PRIORITY_LABEL) as TaskPriority[]).map((k) => <option key={k} value={k}>{PRIORITY_LABEL[k]}</option>)}
             </Select>
           </Field>
-          <Field label="Deadline"><input type="date" className="field" value={f.dueOn} onChange={set('dueOn')} /></Field>
+          <Field label="Deadline"><DatePicker value={f.dueOn} onChange={set('dueOn')} aria-label="Deadline" /></Field>
         </div>
         {team.error && <p className="text-[13px] text-muted">The team list could not load; you can assign the task later.</p>}
         <button className="btn btn-gold self-start" disabled={busy || !f.projectId || !f.title.trim()}>Create task</button>
@@ -365,7 +366,7 @@ function EditTask({ t, onClose, onSaved }: { t: TaskDetail; onClose: () => void;
           <Field label="Priority">
             <Select value={f.priority} onChange={set('priority')} aria-label="Priority">{(Object.keys(PRIORITY_LABEL) as TaskPriority[]).map((k) => <option key={k} value={k}>{PRIORITY_LABEL[k]}</option>)}</Select>
           </Field>
-          <Field label="Deadline"><input type="date" className="field" value={f.dueOn} onChange={set('dueOn')} /></Field>
+          <Field label="Deadline"><DatePicker value={f.dueOn} onChange={set('dueOn')} aria-label="Deadline" /></Field>
         </div>
         <button className="btn btn-gold self-start" disabled={busy || !f.title.trim()}>Save</button>
       </form>

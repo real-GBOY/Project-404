@@ -7,6 +7,7 @@ import { ErrorNote, Loading, Panel, StatusPill, ago, shortDate, useLoad } from '
 import { InternalContext, type Internal } from '../internal/context';
 import { DeliverableList, DeliverablePage, FilesPage } from '../internal/views/Files';
 import { RequestsPage } from '../internal/views/Requests';
+import { CalendarPage } from '../internal/views/Calendar';
 import { groupByMilestone } from '../internal/views/Projects';
 import { NotificationsPage, ProfilePage } from '../internal/views/Account';
 import { useAuth } from '../lib/auth';
@@ -21,6 +22,7 @@ import { REQUEST_STATUS_LABEL, type ClientDashboard, type Ctx, type FileItem, ty
 const NAV: NavItem[] = [
   { key: 'overview', label: 'Overview', href: '#/', icon: 'overview', short: 'Home' },
   { key: 'projects', label: 'My Projects', href: '#/projects', icon: 'projects', short: 'Projects' },
+  { key: 'calendar', label: 'Calendar', href: '#/calendar', icon: 'calendar' },
   { key: 'deliverables', label: 'Deliverables', href: '#/deliverables', icon: 'deliverables', short: 'Work' },
   { key: 'files', label: 'Files', href: '#/files', icon: 'files' },
   { key: 'requests', label: 'Requests', href: '#/requests', icon: 'requests' },
@@ -50,6 +52,9 @@ export default function ClientApp({ ctx, permissions }: { ctx: Ctx; permissions:
       break;
     case 'files':
       screen = <FilesPage />;
+      break;
+    case 'calendar':
+      screen = <CalendarPage client />;
       break;
     case 'requests':
       screen = <RequestsPage focus={b} />;

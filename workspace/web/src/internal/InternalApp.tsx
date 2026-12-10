@@ -9,6 +9,7 @@ import { CompanyList, CompanyPage } from './views/Companies';
 import TeamPage from './views/Team';
 import { TaskList, TaskPage } from './views/Tasks';
 import { DeliverableList, DeliverablePage, FilesPage } from './views/Files';
+import { CalendarPage } from './views/Calendar';
 import { RequestsPage } from './views/Requests';
 import { InvitationsPage, NotificationsPage, ProfilePage, SettingsPage } from './views/Account';
 
@@ -22,6 +23,7 @@ const NAV: Record<'admin' | 'manager' | 'team', NavItem[]> = {
   admin: [
     { key: 'home', label: 'Dashboard', href: '#/', icon: 'overview', short: 'Home' },
     { key: 'projects', label: 'Projects', href: '#/projects', icon: 'projects' },
+    { key: 'calendar', label: 'Calendar', href: '#/calendar', icon: 'calendar' },
     { key: 'companies', label: 'Clients', href: '#/companies', icon: 'company' },
     { key: 'team', label: 'Work Team', href: '#/team', icon: 'team', short: 'Team' },
     { key: 'tasks', label: 'Tasks', href: '#/tasks', icon: 'tasks' },
@@ -32,6 +34,7 @@ const NAV: Record<'admin' | 'manager' | 'team', NavItem[]> = {
   manager: [
     { key: 'home', label: 'Dashboard', href: '#/', icon: 'overview', short: 'Home' },
     { key: 'projects', label: 'My Projects', href: '#/projects', icon: 'projects', short: 'Projects' },
+    { key: 'calendar', label: 'Calendar', href: '#/calendar', icon: 'calendar' },
     { key: 'tasks', label: 'Tasks', href: '#/tasks', icon: 'tasks' },
     { key: 'team', label: 'Team', href: '#/team', icon: 'team' },
     { key: 'files', label: 'Files', href: '#/files', icon: 'files' },
@@ -42,6 +45,7 @@ const NAV: Record<'admin' | 'manager' | 'team', NavItem[]> = {
     { key: 'home', label: 'Dashboard', href: '#/', icon: 'overview', short: 'Home' },
     { key: 'tasks', label: 'My Tasks', href: '#/tasks', icon: 'tasks', short: 'Tasks' },
     { key: 'projects', label: 'My Projects', href: '#/projects', icon: 'projects', short: 'Projects' },
+    { key: 'calendar', label: 'Calendar', href: '#/calendar', icon: 'calendar' },
     { key: 'files', label: 'Files', href: '#/files', icon: 'files' },
     { key: 'requests', label: 'Requests', href: '#/requests', icon: 'requests' },
     { key: 'notifications', label: 'Notifications', href: '#/notifications', icon: 'bell', short: 'Alerts' },
@@ -83,6 +87,9 @@ export default function InternalApp({ ctx, permissions }: { ctx: Ctx; permission
     case 'deliverables':
       screen = b ? <DeliverablePage id={b} /> : <DeliverableList />;
       if (role === 'admin') active = 'files';
+      break;
+    case 'calendar':
+      screen = <CalendarPage />;
       break;
     case 'requests':
       screen = can('read:request') ? <RequestsPage focus={b} /> : null;

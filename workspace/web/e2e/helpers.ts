@@ -24,3 +24,17 @@ export async function pick(scope: Page | Locator, combo: string, option: string 
 
 /** The open sheet / dialog. */
 export const sheet = (page: Page) => page.getByRole('dialog').last();
+
+/** Pick a date in the AURIC date picker: open it, move to the month, click the day. `iso` is YYYY-MM-DD. */
+export async function pickDate(scope: Page | Locator, label: string, iso: string) {
+  const page = 'page' in scope ? scope.page() : scope;
+  await scope.getByRole('button', { name: new RegExp(`^${label}`) }).first().click();
+  const dialog = page.getByRole('dialog', { name: label });
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 36 && !(await dialog.locator(`[data-day="${iso}"]`).count()); i++) {
+    const shown = await dialog.locator('[data-day]').first().getAttribute('data-day');
+    await dialog.getByRole('button', { name: shown! > iso ? 'Previous month' : 'Next month' }).click();
+  }
+  await dialog.locator(`[data-day="${iso}"]`).click();
+  await expect(dialog).toHaveCount(0);
+}

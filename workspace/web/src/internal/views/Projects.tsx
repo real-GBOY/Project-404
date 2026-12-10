@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Empty, Icon, PageHead, Sheet, SheetHead } from '../../components/ui';
 import { Select } from '../../components/Select';
+import { DatePicker } from '../../components/DatePicker';
 import { RiseItem, Scramble, Stagger, TitleReveal } from '../../components/motion/Motion';
 import { KeyFacts, MilestoneLine, ProgressSun, ProjectCard, TeamList, UpdateList, isStarted } from '../../components/project/ProjectParts';
 import { ErrorNote, Field, Loading, STATUS_OPTIONS, del, patch, post, put, useAct, useLoad } from '../kit';
@@ -101,8 +102,8 @@ export function NewProject({ onClose, companyId = '' }: { onClose: () => void; c
             <Field label="Status">
               <Select value={f.status} onChange={set('status')} aria-label="Status">{STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
             </Field>
-            <Field label="Start date"><input type="date" className="field" value={f.startOn} onChange={set('startOn')} /></Field>
-            <Field label="Expected completion"><input type="date" className="field" value={f.dueOn} onChange={set('dueOn')} min={f.startOn || undefined} /></Field>
+            <Field label="Start date"><DatePicker value={f.startOn} onChange={set('startOn')} aria-label="Start date" /></Field>
+            <Field label="Expected completion"><DatePicker value={f.dueOn} onChange={set('dueOn')} min={f.startOn || undefined} aria-label="Expected completion" /></Field>
           </div>
           <Field label="Project manager" hint={managers.length ? 'They manage this project only; you can change it later.' : 'No project managers yet. Invite one from Work Team, or assign later.'}>
             <Select value={f.managerId} onChange={set('managerId')} placeholder="No project manager yet" aria-label="Project manager">
@@ -197,6 +198,8 @@ export function ProjectPage({ id }: { id: string }) {
               onRemove={canEdit ? (m) => void act(() => del(`/workspace/projects/milestones/${m.id}`), 'Milestone deleted.', reload) : undefined}
               files={milestoneFiles}
               busy={busy}
+              showVisibility
+              onDetach={(f) => void act(() => patch(`/workspace/files/${f.id}`, { milestoneId: null }), 'Taken off the milestone. It is still in the project files.', () => { projectFiles.reload(); setFilesKey((k) => k + 1); })}
               onAttach={canEdit && can('upload:project_file') ? (m, file) => {
                 const shared = can('share:project_file') && window.confirm(`Share "${file.name}" with the client?\n\nOK: the client sees it on this milestone.\nCancel: AURIC only.`);
                 void act(() => uploadFile(`/workspace/projects/${p.id}/files`, file, { milestoneId: m.id, visibility: shared ? 'client' : 'internal' }), shared ? 'File shared on the milestone.' : 'File attached (AURIC only).', () => {
@@ -274,8 +277,8 @@ function EditProject({ p, onClose, onSaved }: { p: ProjectDetail; onClose: () =>
         <Field label="Overview" hint="Scope, goals and what's included. The client sees this."><textarea className="field min-h-[180px]" value={f.overview} onChange={set('overview')} maxLength={10000} /></Field>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Kind"><Select value={f.kind} onChange={set('kind')} aria-label="Kind">{KINDS.map((k) => <option key={k} value={k}>{k[0]!.toUpperCase() + k.slice(1)}</option>)}</Select></Field>
-          <Field label="Start date"><input type="date" className="field" value={f.startOn} onChange={set('startOn')} /></Field>
-          <Field label="Expected completion"><input type="date" className="field" value={f.dueOn} onChange={set('dueOn')} min={f.startOn || undefined} /></Field>
+          <Field label="Start date"><DatePicker value={f.startOn} onChange={set('startOn')} aria-label="Start date" /></Field>
+          <Field label="Expected completion"><DatePicker value={f.dueOn} onChange={set('dueOn')} min={f.startOn || undefined} aria-label="Expected completion" /></Field>
         </div>
         <button className="btn btn-gold self-start" disabled={busy}>Save</button>
       </form>
@@ -328,7 +331,7 @@ function MilestoneForm({ projectId, onDone }: { projectId: string; onDone: () =>
       }}
     >
       <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New milestone" maxLength={200} aria-label="Milestone title" />
-      <input type="date" className="field" value={dueOn} onChange={(e) => setDueOn(e.target.value)} aria-label="Due date" />
+      <DatePicker value={dueOn} onChange={(e) => setDueOn(e.target.value)} aria-label="Due date" />
       <button className="btn btn-line" disabled={busy || !title.trim() || !dueOn}>Add</button>
     </form>
   );
@@ -378,6 +381,6 @@ function PostUpdate({ projectId, canPublish, onPosted }: { projectId: string; ca
 /** Files attached to milestones, by milestone id. */
 export function groupByMilestone(files: FileItem[]): Record<string, Attachment[]> {
   const out: Record<string, Attachment[]> = {};
-  for (const f of files) if (f.milestoneId) (out[f.milestoneId] ??= []).push({ id: f.id, name: f.name, contentType: f.contentType, byteSize: f.byteSize, createdAt: f.createdAt });
+  for (const f of files) if (f.milestoneId) (out[f.milestoneId] ??= []).push({ id: f.id, name: f.name, contentType: f.contentType, byteSize: f.byteSize, createdAt: f.createdAt, visibility: f.visibility, canEdit: f.canEdit });
   return out;
 }
