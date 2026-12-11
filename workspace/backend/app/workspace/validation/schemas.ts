@@ -162,3 +162,13 @@ export type BillTimeBody = z.infer<typeof billTimeSchema>;
 // ── Approvals by email link ──────────────────────────────────────────────────
 export const approvalDecisionSchema = z.object({ decision: z.enum(["approved", "changes_requested"]), comment: z.string().max(5000).optional() }).strict();
 export type ApprovalDecisionBody = z.infer<typeof approvalDecisionSchema>;
+
+// ── Own password ─────────────────────────────────────────────────────────────
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: z.string().min(12, "Choose a password of at least 12 characters.").max(200),
+  })
+  .strict()
+  .refine((b) => b.newPassword !== b.currentPassword, { message: "The new password must be different.", path: ["newPassword"] });
+export type ChangePasswordBody = z.infer<typeof changePasswordSchema>;

@@ -10,8 +10,12 @@ import { CalendarService } from "../calendar/calendar.service.js";
 import { TimeService } from "../time/time.service.js";
 import { BillingService } from "../billing/billing.service.js";
 import { ApprovalsService } from "../approvals/approvals.service.js";
+import { IdentityService } from "@core/identity/application/identity-service.js";
+import { AppError } from "@core/kernel/errors.js";
 import { FilesService } from "../files/files.service.js";
 import {
+  changePasswordSchema,
+  type ChangePasswordBody,
   approvalDecisionSchema,
   type ApprovalDecisionBody,
   billTimeSchema,
@@ -226,5 +230,34 @@ export class ApprovalsController {
   @Post(":token") @HttpCode(200)
   decide(@Param("token") token: string, @Body(ZodBody(approvalDecisionSchema)) b: ApprovalDecisionBody) {
     return this.approvals.decide(token, b);
+  }
+}
+
+/**
+ * Change your own password (every role). The current password must be right; every session then ends, so other
+ * devices sign in again. At most 5 wrong attempts per account in 15 minutes.
+ */
+const failedAttempts = new Map<string, number[]>();
+const WINDOW_MS = 15 * 60 * 1000;
+
+@ApiTags("workspace · profile")
+@ApiBearerAuth("access-token")
+@UseGuards(JwtAuthGuard)
+@Controller("workspace/me")
+export class ProfileController {
+  constructor(private readonly identity: IdentityService) {}
+
+  @Post("password") @HttpCode(204)
+  async changePassword(@Body(ZodBody(changePasswordSchema)) b: ChangePasswordBody, @CurrentUser() u: Principal) {
+    const now = Date.now();
+    const recent = (failedAttempts.get(u.userId) ?? []).filter((t) => now - t < WINDOW_MS);
+    if (recent.length >= 5) throw new AppError({ kind: "rate_limited", code: "workspace.password_attempts", message: "Too many attempts. Try again in 15 minutes." });
+    try {
+      await this.identity.changePassword(u.userId, b.currentPassword, b.newPassword);
+      failedAttempts.delete(u.userId);
+    } catch (e) {
+      failedAttempts.set(u.userId, [...recent, now]);
+      throw e;
+    }
   }
 }

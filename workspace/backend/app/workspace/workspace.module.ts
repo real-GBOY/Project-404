@@ -18,7 +18,7 @@ import { CalendarService } from "./calendar/calendar.service.js";
 import { TimeService } from "./time/time.service.js";
 import { BillingService } from "./billing/billing.service.js";
 import { ApprovalsService } from "./approvals/approvals.service.js";
-import { ApprovalLinksController, ApprovalsController, CalendarController, InvoicesController, TimeController } from "./api/business.controllers.js";
+import { ApprovalLinksController, ApprovalsController, ProfileController, CalendarController, InvoicesController, TimeController } from "./api/business.controllers.js";
 import { DeliverablesController, FilesController, RequestsController, TasksController } from "./api/work.controllers.js";
 import {
   CompaniesController,
@@ -59,6 +59,7 @@ import {
     InvoicesController,
     ApprovalLinksController,
     ApprovalsController,
+    ProfileController,
   ],
   providers: [AccountsService, BootstrapService, InvitationsService, PeopleService, ProjectsService, OverviewService, TasksService, FilesService, DeliverablesService, RequestsService, Notifier, CalendarService, TimeService, BillingService, ApprovalsService],
   exports: [BootstrapService],

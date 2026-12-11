@@ -681,3 +681,25 @@ test('26. approvals by email link: the client answers without signing in, once',
   await pm.getByRole('link', { name: /Home page design/ }).first().click();
   await expect(pm.getByText('Make the footer lighter, please.').first()).toBeVisible();
 });
+
+test('27. anyone can change their own password; the old one stops working', async ({ browser }) => {
+  const NEW_PW = 'E2e-new-people-pass-2027!';
+  const dev = await as(browser, 'dev', P.dev.email, PW);
+  await go(dev, '#/profile');
+  // A wrong current password is refused.
+  await dev.getByLabel('Current password').fill('not-my-password');
+  await dev.getByLabel('New password', { exact: true }).fill(NEW_PW);
+  await dev.getByLabel('Confirm new password').fill(NEW_PW);
+  await dev.getByRole('button', { name: 'Change password' }).click();
+  await expect(dev.getByRole('alert')).toContainText('current password is not correct');
+  // The right one works, and signs out.
+  await dev.getByLabel('Current password').fill(PW);
+  dev.once('dialog', (d) => void d.accept());
+  await dev.getByRole('button', { name: 'Change password' }).click();
+  await expect(dev.getByRole('button', { name: 'Sign in' })).toBeVisible();
+
+  const api = await request.newContext();
+  expect((await api.post(`${API}/auth/login`, { data: { email: P.dev.email, password: PW } })).status()).toBe(401);
+  expect((await api.post(`${API}/auth/login`, { data: { email: P.dev.email, password: NEW_PW } })).ok()).toBe(true);
+  await api.dispose();
+});

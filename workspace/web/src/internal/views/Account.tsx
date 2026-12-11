@@ -4,6 +4,7 @@ import { ErrorNote, Loading, Panel, StatusPill, ago, copyText, post, shortDate, 
 import { useInternal } from '../context';
 import { api, logout } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { installApp, isIos, usePwa } from '../../lib/pwa';
 import { ROLE_LABEL, type Invite, type InvitationRow, type Notice } from '../../lib/types';
 import { InviteLink } from './People';
 
@@ -170,10 +171,85 @@ export function ProfilePage() {
           >
             Sign out everywhere
           </button>
-          <p className="mt-4 text-[12.5px] text-muted">To change your name or password, ask an AURIC administrator.</p>
+          <p className="mt-4 text-[12.5px] text-muted">To change your name or email, ask an AURIC administrator.</p>
         </Panel>
+        <ChangePassword />
+        <InstallPanel />
       </div>
     </>
+  );
+}
+
+/** Change your own password. Every session ends afterwards, so you sign in again with the new one. */
+function ChangePassword() {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mismatch = again.length > 0 && next !== again;
+  const ok = current.length > 0 && next.length >= 12 && next === again;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await post('/workspace/me/password', { currentPassword: current, newPassword: next });
+      window.alert('Password changed. Sign in again with your new password.');
+      await logout();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel title="Password">
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1.5">
+          <span className="lab">Current password</span>
+          <input className="field" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+        </label>
+        <div className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-1.5">
+            <span className="lab">New password</span>
+            <input className="field" type="password" autoComplete="new-password" minLength={12} value={next} onChange={(e) => setNext(e.target.value)} required aria-describedby="new-password-hint" />
+          </label>
+          <span id="new-password-hint" className="text-[12px] text-muted">At least 12 characters.</span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-1.5">
+            <span className="lab">Confirm new password</span>
+            <input className="field" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required aria-invalid={mismatch} aria-describedby={mismatch ? 'confirm-password-error' : undefined} />
+          </label>
+          {mismatch && <span id="confirm-password-error" className="text-[12px] text-danger">The two passwords do not match.</span>}
+        </div>
+        {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+        <button className="btn btn-gold self-start" disabled={busy || !ok}>{busy ? 'Saving…' : 'Change password'}</button>
+        <p className="text-[12px] text-muted">You will be signed out on every device and sign in again with the new password.</p>
+      </form>
+    </Panel>
+  );
+}
+
+/** Install the Workspace as an app: the browser's install prompt, the iPhone steps, or "installed". */
+function InstallPanel() {
+  const { canInstall, installed } = usePwa();
+  return (
+    <Panel title="App">
+      {installed ? (
+        <p className="copy !text-[14px]">You are using the installed app. It opens from your home screen or dock, like any other app.</p>
+      ) : canInstall ? (
+        <>
+          <p className="copy mb-4 !text-[14px]">Install the Workspace on this device: it opens in its own window from your home screen or dock, and starts faster.</p>
+          <button className="btn btn-gold" onClick={() => void installApp()}><Icon name="download" size={15} /> Install app</button>
+        </>
+      ) : isIos() ? (
+        <p className="copy !text-[14px]">On iPhone or iPad: tap Share in Safari, then Add to Home Screen.</p>
+      ) : (
+        <p className="copy !text-[14px]">Open the Workspace in Chrome, Edge or Safari to install it as an app from the browser's menu (Install, or Add to Home Screen).</p>
+      )}
+    </Panel>
   );
 }
 

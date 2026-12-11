@@ -89,6 +89,25 @@ export const AR: Record<string, string> = {
   'Light mode': 'الوضع الفاتح',
   'Dark mode': 'الوضع الداكن',
 
+  // ── App (PWA) and password ───────────────────────────────────────────────
+  'Install app': 'تثبيت التطبيق',
+  'A new version of the Workspace is ready.': 'نسخة جديدة من مساحة العمل جاهزة.',
+  'You are offline. You can look around; changes need a connection.': 'أنت غير متصل. يمكنك التصفح، لكن الحفظ يحتاج إلى اتصال.',
+  'You are using the installed app. It opens from your home screen or dock, like any other app.': 'أنت تستخدم التطبيق المثبّت. يفتح من الشاشة الرئيسية أو شريط التطبيقات مثل أي تطبيق آخر.',
+  'Install the Workspace on this device: it opens in its own window from your home screen or dock, and starts faster.': 'ثبّت مساحة العمل على هذا الجهاز: تفتح في نافذتها الخاصة من الشاشة الرئيسية أو شريط التطبيقات، وتبدأ أسرع.',
+  'On iPhone or iPad: tap Share in Safari, then Add to Home Screen.': 'على iPhone أو iPad: اضغط مشاركة في Safari، ثم إضافة إلى الشاشة الرئيسية.',
+  "Open the Workspace in Chrome, Edge or Safari to install it as an app from the browser's menu (Install, or Add to Home Screen).": 'افتح مساحة العمل في Chrome أو Edge أو Safari لتثبيتها كتطبيق من قائمة المتصفح (تثبيت، أو إضافة إلى الشاشة الرئيسية).',
+  'Current password': 'كلمة المرور الحالية',
+  'New password': 'كلمة المرور الجديدة',
+  'Confirm new password': 'تأكيد كلمة المرور الجديدة',
+  'Change password': 'تغيير كلمة المرور',
+  'Saving…': 'جارٍ الحفظ…',
+  'You will be signed out on every device and sign in again with the new password.': 'سيتم تسجيل خروجك من كل الأجهزة، ثم تسجّل الدخول بكلمة المرور الجديدة.',
+  'Password changed. Sign in again with your new password.': 'تم تغيير كلمة المرور. سجّل الدخول مجددًا بكلمة المرور الجديدة.',
+  'To change your name or email, ask an AURIC administrator.': 'لتغيير اسمك أو بريدك الإلكتروني، تواصل مع أحد مسؤولي AURIC.',
+  'The current password is not correct.': 'كلمة المرور الحالية غير صحيحة.',
+  'Too many attempts. Try again in 15 minutes.': 'محاولات كثيرة. حاول مرة أخرى بعد 15 دقيقة.',
+
   // ── Common actions ───────────────────────────────────────────────────────
   Save: 'حفظ',
   Cancel: 'إلغاء',
