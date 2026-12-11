@@ -1,5 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { E2E_ADMIN } from '../playwright.config';
+import { E2E_ADMIN, E2E_API, PROD } from '../playwright.config';
 import { go, pick, pickDate, sheet, signIn } from './helpers';
 
 /*
@@ -19,7 +19,7 @@ const P = {
 const COMPANY = 'E2E Client Co';
 const PROJECT = 'E2E Website';
 const links: Record<string, string> = {};
-const API = 'http://localhost:3399/api';
+const API = E2E_API;
 
 async function apiToken(api: APIRequestContext, email: string, password: string) {
   const r = await api.post(`${API}/auth/login`, { data: { email, password } });
@@ -484,6 +484,7 @@ test('21. a deliverable version can be an uploaded file the client downloads', a
 });
 
 test('22. two open tabs keep working when the session expires (no sign-out everywhere)', async ({ browser }) => {
+  test.skip(PROD, 'needs 20-second access tokens, which only the local test stack uses');
   test.setTimeout(150_000);
   const ctx = await browser.newContext();
   const a = await ctx.newPage();
@@ -546,7 +547,8 @@ test('23. files can be edited, and the rules that keep data consistent hold', as
   expect((await api.patch(`${API}/workspace/files/${guide.id}`, { headers: { authorization: `Bearer ${clientToken}` }, data: { name: 'hacked' } })).status()).toBe(403);
   await api.dispose();
 
-  // And the database itself refuses them, even when the application is bypassed.
+  // And the database itself refuses them, even when the application is bypassed (local stack only).
+  if (PROD) return;
   const fs = await import('node:fs');
   const path = await import('node:path');
   const { default: pg } = await import('pg');

@@ -59,7 +59,7 @@ if [[ ! -f "$APP_DIR/.env" ]]; then
 NODE_ENV=production
 AURIC_PORT=$PORT
 AURIC_LOG_LEVEL=info
-AURIC_APP_NAME=AURIC Workspace
+AURIC_APP_NAME="AURIC Workspace"
 AURIC_APP_URL=https://$DOMAIN
 AURIC_DEFAULT_LOCALE=en
 AURIC_SUPPORTED_LOCALES=en,ar
@@ -94,7 +94,7 @@ AURIC_FILE_PRESIGN_TTL_SECONDS=900
 
 # Email — optional; leave empty until SMTP is ready (e.g. Zoho: smtps://user:password@smtp.zoho.com:465)
 AURIC_SMTP_URL=
-AURIC_MAIL_FROM=AURIC Workspace <hello@auric404.me>
+AURIC_MAIL_FROM="AURIC Workspace <hello@auric404.me>"
 
 AURIC_OUTBOX_POLL_INTERVAL_MS=2000
 AURIC_OUTBOX_MAX_ATTEMPTS=8

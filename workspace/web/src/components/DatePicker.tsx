@@ -77,16 +77,31 @@ export function DatePicker({
     if (iso !== value) onChange({ target: { value: iso } });
   };
 
-  useLayoutEffect(() => {
-    if (!open || !root.current) return;
+  // Place the calendar next to its field: below it, or above when there is more room there (measured on the real
+  // panel), kept inside the window. It follows the field while the page or a sheet scrolls, and closes only once the
+  // field itself has scrolled out of view.
+  const place = () => {
+    if (!root.current) return;
     const r = root.current.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom;
-    const flip = below < 360 && r.top > below;
-    setUp(flip);
+    const h = panel.current?.offsetHeight || 380;
+    const below = window.innerHeight - r.bottom - 12;
+    const above = r.top - 12;
+    const flip = below < h + 6 && above > below;
     const width = 300;
     const left = Math.max(12, Math.min(lang === 'ar' ? r.right - width : r.left, window.innerWidth - width - 12));
+    setUp(flip);
     setPos({ left, top: r.bottom + 6, bottom: window.innerHeight - r.top + 6 });
-  }, [open, lang]);
+    return r;
+  };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    place();
+    // Once the panel has rendered, place it again with its real height.
+    const id = requestAnimationFrame(() => place());
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, lang, view]);
 
   useEffect(() => {
     if (!open) return;
@@ -95,9 +110,11 @@ export function DatePicker({
       if (!root.current?.contains(tgt) && !panel.current?.contains(tgt)) setOpen(false);
     };
     const onScroll = (e: Event) => {
-      if (!panel.current?.contains(e.target as Node)) setOpen(false);
+      if (panel.current?.contains(e.target as Node)) return;
+      const r = place();
+      if (r && (r.bottom < 0 || r.top > window.innerHeight)) setOpen(false);
     };
-    const onResize = () => setOpen(false);
+    const onResize = () => place();
     document.addEventListener('pointerdown', onDown);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onResize);
@@ -106,7 +123,8 @@ export function DatePicker({
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [open]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, lang]);
 
   // Keep keyboard focus on the active day while the calendar is open.
   useEffect(() => {

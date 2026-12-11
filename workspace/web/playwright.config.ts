@@ -28,7 +28,16 @@ const backendEnv = Object.fromEntries(
 );
 const onE2eDb = (url: string) => url.replace(/\/[^/?]+(\?|$)/, `/${E2E_DB}$1`);
 
-export const E2E_ADMIN = { email: 'admin@e2e.test', password: 'E2e-admin-pass-2026!' };
+/**
+ * E2E_TARGET=prod runs the same flows against a deployed Workspace instead of the local throw-away stack:
+ *   E2E_TARGET=prod E2E_WEB=https://… E2E_API=https://…/api E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npx playwright test
+ * Nothing is started locally; tests that need short-lived tokens or direct database access are skipped.
+ */
+export const PROD = process.env.E2E_TARGET === 'prod';
+export const E2E_API = PROD ? process.env.E2E_API! : `http://localhost:${API_PORT}/api`;
+export const E2E_ADMIN = PROD
+  ? { email: process.env.E2E_ADMIN_EMAIL!, password: process.env.E2E_ADMIN_PASSWORD! }
+  : { email: 'admin@e2e.test', password: 'E2e-admin-pass-2026!' };
 
 export default defineConfig({
   testDir: './e2e',
@@ -38,14 +47,14 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: `http://localhost:${WEB_PORT}`,
+    baseURL: PROD ? process.env.E2E_WEB : `http://localhost:${WEB_PORT}`,
     channel: 'chrome',
     headless: true,
     viewport: { width: 1440, height: 900 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  webServer: [
+  webServer: PROD ? [] : [
     {
       command: `node "${path.join(__dirname, 'e2e/reset-db.mjs')}" && npm run serve`,
       cwd: path.join(__dirname, '../backend'),

@@ -246,7 +246,7 @@ export class BillingService {
       const year = iso(draft.issue_date)!.slice(0, 4);
       // One numbering at a time across the whole workspace.
       await sql`select pg_advisory_xact_lock(hashtext('workspace_invoice_number'))`.execute(workspaceDb());
-      const last = await sql<{ n: number | null }>`select max(substring(number from '^AUR-\\d{4}-(\\d+)$')::int) as n from workspace_invoices where number like ${`AUR-${year}-%`}`.execute(systemDb());
+      const last = await sql<{ n: number | null }>`select max(split_part(number, '-', 3)::int) as n from workspace_invoices where number like ${`AUR-${year}-%`}`.execute(systemDb());
       const number = `AUR-${year}-${String((last.rows[0]?.n ?? 0) + 1).padStart(4, "0")}`;
       const after = await workspaceDb().updateTable("workspace_invoices").set({ status: "sent", number, sent_at: new Date() }).where("id", "=", id).returningAll().executeTakeFirstOrThrow();
       await this.audit.record({ actorId: p.userId, action: "workspace.invoice.sent", resourceType: "workspace_invoice", resourceId: id, after: { number } });
