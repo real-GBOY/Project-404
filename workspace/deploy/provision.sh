@@ -157,6 +157,8 @@ server {
   location / { try_files \$uri /index.html; add_header Cache-Control "no-cache"; }
 }
 EOF
+# The PWA manifest must be served as application/manifest+json (nginx's mime.types lacks it).
+echo "types { application/manifest+json webmanifest; }" > /etc/nginx/conf.d/webmanifest.conf
 ln -sf /etc/nginx/sites-available/workspace /etc/nginx/sites-enabled/workspace
 rm -f /etc/nginx/sites-enabled/default
 nginx -t -q && systemctl reload nginx
