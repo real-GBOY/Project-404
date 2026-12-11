@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { installPageTranslator } from './lib/pageTranslator';
+import './lib/theme';
 import { useLang } from './lib/i18n';
 
 installPageTranslator();

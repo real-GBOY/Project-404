@@ -62,18 +62,68 @@
 @tailwind utilities;
 
 @layer base {
+  /* Theme colours as RGB channels (Tailwind adds the opacity). Dark is the brand default; light is warm paper with
+     the same gold. <html data-theme> is set before first paint (index.html) from the saved choice or the device. */
   :root {
-    --ink: #0a0a0b;
-    --bg: #121214;
-    --surface: #19191b;
-    --surface-2: #202023;
-    --cream: #f4f1e8;
-    --gold: #dca733;
-    --muted: #96928a;
-    --copy: #b3afa6;
-    --line: rgba(244, 241, 232, 0.1);
-    --line-strong: rgba(244, 241, 232, 0.22);
+    --c-ink: 10 10 11;
+    --c-bg: 18 18 20;
+    --c-surface: 25 25 27;
+    --c-surface-2: 32 32 35;
+    --c-cream: 244 241 232;
+    --c-sand: 217 212 199;
+    --c-gold: 220 167 51;
+    --c-gold-hi: 230 181 69;
+    --c-gold-deep: 122 90 18;
+    --c-gold-fill: 220 167 51;
+    --c-gold-fill-hi: 230 181 69;
+    --c-muted: 150 146 138;
+    --c-copy: 179 175 166;
+    --c-dim: 138 134 126;
+    --c-charcoal: 58 58 63;
+    --c-ok: 127 209 139;
+    --c-danger: 240 138 108;
+    --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    --scrim: rgba(10, 10, 11, 0.72);
     color-scheme: dark;
+  }
+  :root[data-theme='light'] {
+    --c-ink: 246 244 238;
+    --c-bg: 255 255 255;
+    --c-surface: 255 255 255;
+    --c-surface-2: 243 240 232;
+    --c-cream: 20 20 20;
+    --c-sand: 58 56 51;
+    --c-gold: 134 98 15;
+    --c-gold-hi: 150 110 18;
+    --c-gold-deep: 122 90 18;
+    --c-gold-fill: 220 167 51;
+    --c-gold-fill-hi: 207 155 40;
+    --c-muted: 104 100 93;
+    --c-copy: 70 67 62;
+    --c-dim: 112 108 101;
+    --c-charcoal: 214 209 197;
+    --c-ok: 34 120 52;
+    --c-danger: 184 68 38;
+    --shadow: 0 18px 50px rgba(20, 20, 20, 0.14);
+    --scrim: rgba(20, 20, 20, 0.34);
+    color-scheme: light;
+  }
+  :root {
+    --ink: rgb(var(--c-ink));
+    --bg: rgb(var(--c-bg));
+    --surface: rgb(var(--c-surface));
+    --surface-2: rgb(var(--c-surface-2));
+    --cream: rgb(var(--c-cream));
+    --gold: rgb(var(--c-gold));
+    --gold-fill: rgb(var(--c-gold-fill));
+    --muted: rgb(var(--c-muted));
+    --copy: rgb(var(--c-copy));
+    --line: rgb(var(--c-cream) / 0.1);
+    --line-strong: rgb(var(--c-cream) / 0.22);
+  }
+  :root[data-theme='light'] {
+    --line: rgb(var(--c-cream) / 0.12);
+    --line-strong: rgb(var(--c-cream) / 0.24);
   }
 
   html,
@@ -104,12 +154,12 @@
   }
 
   ::selection {
-    background: var(--gold);
+    background: var(--gold-fill);
     color: #141414;
   }
 
   :focus-visible {
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--gold-fill);
     outline-offset: 2px;
   }
 
@@ -184,18 +234,18 @@
     cursor: not-allowed;
   }
   .btn-gold {
-    background: var(--gold);
+    background: var(--gold-fill);
     color: #141414;
   }
   .btn-gold:hover:not(:disabled) {
-    background: #e6b545;
+    background: rgb(var(--c-gold-fill-hi));
   }
   .btn-line {
     border: 1px solid var(--line-strong);
     color: var(--cream);
   }
   .btn-line:hover:not(:disabled) {
-    border-color: var(--gold);
+    border-color: var(--gold-fill);
     color: var(--gold);
   }
   .btn-ghost {
@@ -247,12 +297,12 @@
     transition: background-color 0.2s, color 0.2s, border-color 0.2s;
   }
   .chip:hover {
-    border-color: var(--gold);
+    border-color: var(--gold-fill);
   }
   .chip[aria-pressed='true'],
   .chip[aria-selected='true'] {
-    background: var(--gold);
-    border-color: var(--gold);
+    background: var(--gold-fill);
+    border-color: var(--gold-fill);
     color: #141414;
   }
 
@@ -283,7 +333,7 @@
   }
   .field:focus {
     outline: none;
-    border-color: var(--gold);
+    border-color: var(--gold-fill);
   }
 
   .no-scrollbar {

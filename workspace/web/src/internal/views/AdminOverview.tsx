@@ -27,10 +27,10 @@ export default function AdminOverview() {
   const today = new Date().toISOString().slice(0, 10);
   const total = d.projects.planning + d.projects.inProgress + d.projects.onHold + d.projects.completed;
   const bars: [string, number, string][] = [
-    ['Planning', d.projects.planning, 'rgba(244,241,232,.35)'],
+    ['Planning', d.projects.planning, 'rgb(var(--c-cream) / .35)'],
     ['In progress', d.projects.inProgress, 'var(--gold)'],
     ['On hold', d.projects.onHold, 'var(--cream)'],
-    ['Completed', d.projects.completed, '#7FD18B'],
+    ['Completed', d.projects.completed, 'rgb(var(--c-ok))'],
   ];
 
   return (
@@ -56,7 +56,7 @@ export default function AdminOverview() {
 
         <RiseItem className="rounded-[8px] border border-[var(--line)] bg-bg p-5 md:p-6">
           <div className="mb-4 flex items-baseline justify-between"><h2 className="h3">Projects by status</h2><span className="lab">{total} total</span></div>
-          <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-[rgba(244,241,232,.06)]" aria-hidden="true">
+          <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-cream/[.06]" aria-hidden="true">
             {bars.map(([l, n, c]) => n > 0 && <span key={l} style={{ width: `${(n / Math.max(1, total)) * 100}%`, background: c }} />)}
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

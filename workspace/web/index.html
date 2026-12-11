@@ -5,6 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0A0A0B" />
+    <script>
+      // Apply the saved theme (or the device's) before first paint, so the page never flashes the wrong one.
+      (function () {
+        try {
+          var t = localStorage.getItem('auric-workspace-theme');
+          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          document.documentElement.dataset.theme = t;
+          if (t === 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#F6F4EE');
+        } catch (e) {}
+      })();
+    </script>
     <meta name="robots" content="noindex" />
     <title>AURIC Workspace</title>
     <link rel="preload" href="/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin />

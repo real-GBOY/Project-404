@@ -13,10 +13,10 @@ type Kind = 'milestone' | 'task' | 'project_start' | 'project_due';
 type CalEvent = { id: string; kind: Kind; date: string; title: string; projectId: string; projectName: string; done: boolean; status?: string; link: string };
 
 const KIND: Record<Kind, { label: string; dot: string; chip: string }> = {
-  milestone: { label: 'Milestone', dot: 'bg-gold', chip: 'border-[rgba(220,167,51,.45)] bg-[rgba(220,167,51,.12)] text-cream' },
-  task: { label: 'Task deadline', dot: 'bg-cream', chip: 'border-[var(--line-strong)] bg-[rgba(244,241,232,.06)] text-copy' },
+  milestone: { label: 'Milestone', dot: 'bg-gold', chip: 'border-gold/[.45] bg-gold/[.12] text-cream' },
+  task: { label: 'Task deadline', dot: 'bg-cream', chip: 'border-[var(--line-strong)] bg-cream/[.06] text-copy' },
   project_start: { label: 'Project starts', dot: 'border border-gold bg-transparent', chip: 'border-[var(--line)] text-muted' },
-  project_due: { label: 'Project due', dot: 'rotate-45 rounded-none bg-gold', chip: 'border-[rgba(220,167,51,.3)] text-gold' },
+  project_due: { label: 'Project due', dot: 'rotate-45 rounded-none bg-gold', chip: 'border-gold/[.3] text-gold' },
 };
 
 export function CalendarPage({ client = false }: { client?: boolean }) {
@@ -84,7 +84,7 @@ export function CalendarPage({ client = false }: { client?: boolean }) {
                     aria-current={iso === today ? 'date' : undefined}
                     aria-label={`${fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' }, lang)}${events.length ? `, ${events.length} ${t(events.length === 1 ? 'item' : 'items')}` : ''}`}
                     onClick={() => setSelected(iso)}
-                    className={`flex min-h-[92px] flex-col gap-1 border-b border-e border-[var(--line)] p-1.5 text-start transition-colors md:min-h-[112px] md:p-2 ${isSel ? 'bg-[rgba(220,167,51,.07)]' : 'hover:bg-[rgba(244,241,232,.03)]'} ${inMonth ? '' : 'opacity-40'}`}
+                    className={`flex min-h-[92px] flex-col gap-1 border-b border-e border-[var(--line)] p-1.5 text-start transition-colors md:min-h-[112px] md:p-2 ${isSel ? 'bg-gold/[.07]' : 'hover:bg-cream/[.03]'} ${inMonth ? '' : 'opacity-60'}`}
                   >
                     <span className={`grid h-6 w-6 place-items-center rounded-full text-[12.5px] tabular-nums ${iso === today ? 'bg-gold font-semibold text-[#141414]' : isSel ? 'text-gold' : 'text-copy'}`}>{fromISODate(iso).getDate()}</span>
                     {events.slice(0, 3).map((e) => (

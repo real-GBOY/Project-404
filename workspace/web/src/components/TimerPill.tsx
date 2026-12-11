@@ -14,7 +14,7 @@ export function TimerPill() {
   if (!timer) return done ? <span className="lab !text-gold" role="status">{done}</span> : null;
   const label = timer.taskTitle ?? timer.projectName;
   return (
-    <span className="flex items-center gap-1 rounded-full border border-[rgba(220,167,51,.45)] bg-[rgba(220,167,51,.08)] py-1 pe-1 ps-3" role="timer" aria-label={`${t('Timer running')}: ${label}`}>
+    <span className="flex items-center gap-1 rounded-full border border-gold/[.45] bg-gold/[.08] py-1 pe-1 ps-3" role="timer" aria-label={`${t('Timer running')}: ${label}`}>
       <span className="relative me-1 flex h-2 w-2" aria-hidden="true">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-60" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-gold" />

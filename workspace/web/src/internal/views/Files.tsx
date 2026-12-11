@@ -367,7 +367,7 @@ export function DeliverablePage({ id }: { id: string }) {
                     <li key={f.id} className="border-b border-[var(--line)] pb-3 last:border-0">
                       <div className="flex flex-wrap items-baseline gap-2 text-[13px]">
                         <span className="font-medium">{f.authorName}</span>
-                        <span className={`font-mono text-[10.5px] uppercase tracking-[0.08em] ${f.decision === 'changes_requested' ? 'text-[#f08a6c]' : f.decision === 'approved' ? 'text-ok' : 'text-muted'}`}>{f.decision === 'comment' ? 'Comment' : f.decision === 'approved' ? 'Approved' : 'Asked for changes'} · v{f.versionNo}</span>
+                        <span className={`font-mono text-[10.5px] uppercase tracking-[0.08em] ${f.decision === 'changes_requested' ? 'text-danger' : f.decision === 'approved' ? 'text-ok' : 'text-muted'}`}>{f.decision === 'comment' ? 'Comment' : f.decision === 'approved' ? 'Approved' : 'Asked for changes'} · v{f.versionNo}</span>
                         <span className="text-muted">{ago(f.createdAt)}</span>
                       </div>
                       {f.body && <p className="mt-1 whitespace-pre-wrap text-[14.5px] text-copy">{f.body}</p>}

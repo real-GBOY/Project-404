@@ -51,7 +51,7 @@ export default function Dashboard() {
           {data.myTasks.length === 0 ? <p className="copy !text-[14px]">No open tasks assigned to you.</p> : (
             <ul>{data.myTasks.map((t) => (
               <li key={t.id} className="border-b border-[var(--line)] last:border-0"><a href={`#/tasks/${t.id}`} className="flex items-center gap-3 py-3 hover:text-gold">
-                <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px]">{t.title}</span><span className="block truncate text-[12.5px] text-muted">{t.projectName}{t.dueOn && <> · <span className={overdue(t.dueOn) ? 'text-[#f08a6c]' : ''}>due {shortDate(t.dueOn)}</span></>}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px]">{t.title}</span><span className="block truncate text-[12.5px] text-muted">{t.projectName}{t.dueOn && <> · <span className={overdue(t.dueOn) ? 'text-danger' : ''}>due {shortDate(t.dueOn)}</span></>}</span></span>
                 <StatusPill value={t.status} text={TASK_STATUS_LABEL[t.status]} />
               </a></li>
             ))}</ul>

@@ -83,6 +83,12 @@ export const AR: Record<string, string> = {
   'AURIC admin': 'مسؤول AURIC',
   'AURIC team': 'فريق AURIC',
 
+  total: 'الإجمالي',
+  'Switch to light mode': 'التبديل إلى الوضع الفاتح',
+  'Switch to dark mode': 'التبديل إلى الوضع الداكن',
+  'Light mode': 'الوضع الفاتح',
+  'Dark mode': 'الوضع الداكن',
+
   // ── Common actions ───────────────────────────────────────────────────────
   Save: 'حفظ',
   Cancel: 'إلغاء',

@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { ToastProvider } from '../internal/kit';
 import { useUnread } from '../internal/views/Account';
 import LangToggle from './LangToggle';
+import ThemeToggle from './ThemeToggle';
 
 /*
  * The one shell every experience uses (admin, team member, client): a sidebar on desktop, an icon rail on tablets,
@@ -76,11 +77,12 @@ export default function AppShell({ eyebrow, title, nav, active, banner, children
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-4 border-b border-[var(--line)] bg-[rgba(10,10,11,.92)] px-4 backdrop-blur md:h-[72px] md:px-8 xl:px-12">
+          <div className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-4 border-b border-[var(--line)] bg-ink/[.92] px-4 backdrop-blur md:h-[72px] md:px-8 xl:px-12">
             <a href="#/" className="flex items-center gap-3 md:hidden"><Logo word={false} /><span className="truncate font-display text-[14px] font-bold">{title}</span></a>
             <span className="lab hidden !text-[10.5px] md:inline">{banner}</span>
             <span className="flex items-center gap-2">
               {topExtra}
+              <ThemeToggle />
               <LangToggle />
               <a href="#/notifications" className="relative grid h-[38px] w-[38px] place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-cream" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
                 <Icon name="bell" size={19} />
@@ -113,7 +115,7 @@ export default function AppShell({ eyebrow, title, nav, active, banner, children
                   ))}
                 </div>
               )}
-              <nav className="fixed inset-x-0 bottom-0 z-40 grid border-t border-[var(--line)] bg-[rgba(10,10,11,.96)] pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" style={{ gridTemplateColumns: `repeat(${shown.length + (many ? 1 : 0)}, minmax(0, 1fr))` }} aria-label="Main">
+              <nav className="fixed inset-x-0 bottom-0 z-40 grid border-t border-[var(--line)] bg-ink/[.96] pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" style={{ gridTemplateColumns: `repeat(${shown.length + (many ? 1 : 0)}, minmax(0, 1fr))` }} aria-label="Main">
                 {shown.map((n) => {
                   const on = active === n.key;
                   return (

@@ -236,7 +236,7 @@ export function Select({
                   aria-disabled={o.disabled || undefined}
                   onPointerEnter={() => !o.disabled && setActive(i)}
                   onClick={() => choose(i)}
-                  className={`flex cursor-pointer items-center justify-between gap-4 whitespace-nowrap rounded-[6px] px-3 py-[9px] text-[14px] transition-colors ${o.disabled ? 'cursor-not-allowed opacity-40' : ''} ${isActive ? 'bg-[rgba(220,167,51,.12)] text-cream' : 'text-copy'} ${isSel ? '!text-gold' : ''}`}
+                  className={`flex cursor-pointer items-center justify-between gap-4 whitespace-nowrap rounded-[6px] px-3 py-[9px] text-[14px] transition-colors ${o.disabled ? 'cursor-not-allowed opacity-40' : ''} ${isActive ? 'bg-gold/[.12] text-cream' : 'text-copy'} ${isSel ? '!text-gold' : ''}`}
                 >
                   <span className="truncate">{o.label}</span>
                   {isSel && (

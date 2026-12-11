@@ -13,7 +13,7 @@ export function InviteLink({ invite, name }: { invite: Invite; name?: string }) 
   const toast = useToast();
   const link = invite.link ?? inviteLink(invite.token);
   return (
-    <div className="flex flex-col gap-2 rounded-[8px] border border-gold/60 bg-[rgba(212,175,55,.06)] p-4">
+    <div className="flex flex-col gap-2 rounded-[8px] border border-gold/60 bg-gold/[.06] p-4">
       <span className="lab !text-gold">Activation link{name ? ` for ${name}` : ''}</span>
       <div className="flex gap-2">
         <input className="field !min-h-[38px] font-mono !text-[12px]" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Activation link" />

@@ -122,7 +122,7 @@ export function AvatarStack({ names, size = 26, max = 5 }: { names: string[]; si
 
 export function Progress({ value, className = '' }: { value: number; className?: string }) {
   return (
-    <div className={`h-[3px] w-full bg-[rgba(244,241,232,.1)] ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+    <div className={`h-[3px] w-full bg-cream/[.1] ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <motion.div className="h-full origin-left bg-gold" style={{ width: `${value}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.9, ease: EASE }} />
     </div>
   );
@@ -134,7 +134,7 @@ export function Ring({ value, size = 64 }: { value: number; size?: number }) {
   const c = 2 * Math.PI * r;
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="-rotate-90">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(244,241,232,.1)" strokeWidth={3} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--c-cream) / .1)" strokeWidth={3} />
       <motion.circle
         cx={size / 2}
         cy={size / 2}
@@ -197,7 +197,7 @@ export function Sheet({ open, onClose, label, children, wide = false }: { open: 
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-          <button aria-label="Close" className="absolute inset-0 h-full w-full cursor-default bg-[rgba(10,10,11,.72)]" onClick={onClose} />
+          <button aria-label="Close" className="absolute inset-0 h-full w-full cursor-default bg-[var(--scrim)]" onClick={onClose} />
           <motion.aside
             role="dialog"
             aria-modal="true"

@@ -239,7 +239,7 @@ export function DatePicker({
               exit={{ opacity: 0, y: up ? 6 : -6, scale: 0.98, transition: { duration: 0.12 } }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               style={{ position: 'fixed', left: pos.left, width: 300, ...(up ? { bottom: pos.bottom } : { top: pos.top }) }}
-              className={`z-[170] rounded-[10px] border border-[var(--line-strong)] bg-surface p-3 shadow-[0_18px_50px_rgba(0,0,0,.45)] ${up ? 'origin-bottom' : 'origin-top'}`}
+              className={`z-[170] rounded-[10px] border border-[var(--line-strong)] bg-surface p-3 shadow-[var(--shadow)] ${up ? 'origin-bottom' : 'origin-top'}`}
             >
               <div className="mb-2 flex items-center justify-between gap-2 px-1">
                 <button type="button" className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:text-gold" aria-label={t('Previous month')} onClick={() => shiftMonth(-1)}>
@@ -279,7 +279,7 @@ export function DatePicker({
                       className={[
                         'relative grid h-9 place-items-center rounded-[7px] text-[13.5px] tabular-nums outline-none transition-colors',
                         off ? 'cursor-not-allowed text-muted opacity-30' : 'cursor-pointer',
-                        sel ? 'bg-gold font-semibold text-[#141414]' : iso === active ? 'bg-[rgba(220,167,51,.14)] text-cream' : inMonth ? 'text-copy hover:bg-[rgba(220,167,51,.1)]' : 'text-muted opacity-50',
+                        sel ? 'bg-gold font-semibold text-[#141414]' : iso === active ? 'bg-gold/[.14] text-cream' : inMonth ? 'text-copy hover:bg-gold/[.1]' : 'text-muted opacity-50',
                         'focus-visible:ring-1 focus-visible:ring-gold',
                       ].join(' ')}
                     >

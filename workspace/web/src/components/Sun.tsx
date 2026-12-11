@@ -44,7 +44,7 @@ export const SERVICE_LABEL: Record<string, string> = {
 };
 
 const GOLD = 'var(--gold)';
-const OUTLINE = 'rgba(244,241,232,.32)';
+const OUTLINE = 'rgb(var(--c-cream) / .32)';
 
 /**
  * The mark. `rays` may be fewer than twelve while a project is being planned; empty positions are drawn as
@@ -149,7 +149,7 @@ export function SunMark({
             rx={1}
             transform={`rotate(${deg} ${c} ${c})`}
             fill={lit ? GOLD : 'none'}
-            stroke={lit ? GOLD : r ? OUTLINE : 'rgba(244,241,232,.12)'}
+            stroke={lit ? GOLD : r ? OUTLINE : 'rgb(var(--c-cream) / .12)'}
             strokeWidth={lit ? 0 : 1}
             strokeDasharray={r ? undefined : '2 2'}
             className={lit && animate ? 'ray-lit' : undefined}
@@ -225,7 +225,7 @@ export function RayTable({ sun }: { sun: SunData }) {
               const r = byRay.get(n);
               return (
                 <li key={n} className="flex items-start gap-3 border-t border-[var(--line)] py-[10px]">
-                  <span className={`mt-[3px] block h-[10px] w-[10px] shrink-0 ${r?.lit ? 'bg-gold' : 'border border-[rgba(244,241,232,.35)]'}`} aria-hidden="true" />
+                  <span className={`mt-[3px] block h-[10px] w-[10px] shrink-0 ${r?.lit ? 'bg-gold' : 'border border-cream/[.35]'}`} aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className={`block text-[14px] leading-[1.35] ${r ? 'text-cream' : 'text-muted'}`}>{r?.title ?? 'Not planned yet'}</span>
                     <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">

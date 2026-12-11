@@ -54,7 +54,7 @@ export function Attachments({
               </button>
               <button
                 type="button"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-[rgba(220,167,51,.1)] hover:text-gold disabled:opacity-50"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-gold/[.1] hover:text-gold disabled:opacity-50"
                 aria-label={`${t('Download')} ${x.name}`}
                 disabled={downloading === x.id}
                 onClick={() => void download(x)}

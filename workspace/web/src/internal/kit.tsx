@@ -106,7 +106,7 @@ export function StatusPill({ value, text }: { value: string; text?: string }) {
     : ['in_progress', 'in_review', 'awaiting_feedback', 'under_review', 'submitted'].includes(value)
       ? 'text-gold'
       : ['revision_needed', 'changes_requested'].includes(value)
-        ? 'text-[#f08a6c]'
+        ? 'text-danger'
         : ['on_hold', 'pending', 'paused', 'todo', 'draft'].includes(value)
           ? 'text-cream'
           : 'text-muted';

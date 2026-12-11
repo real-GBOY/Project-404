@@ -121,7 +121,7 @@ function ClientOverview({ ctx }: { ctx: Ctx }) {
         <Stagger className="flex flex-col gap-8" step={0.08}>
           {d && d.pendingFeedback.length > 0 && (
             <RiseItem>
-              <a href={d.pendingFeedback.length === 1 ? `#/deliverables/${d.pendingFeedback[0]!.id}` : '#/deliverables'} className="flex flex-wrap items-center gap-4 rounded-[8px] border border-gold/70 bg-[rgba(212,175,55,.07)] p-5 transition-colors hover:border-gold">
+              <a href={d.pendingFeedback.length === 1 ? `#/deliverables/${d.pendingFeedback[0]!.id}` : '#/deliverables'} className="flex flex-wrap items-center gap-4 rounded-[8px] border border-gold/70 bg-gold/[.07] p-5 transition-colors hover:border-gold">
                 <Icon name="deliverables" size={22} className="text-gold" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[17px] font-bold">{d.pendingFeedback.length === 1 ? `"${d.pendingFeedback[0]!.title}" is ready for your review` : `${d.pendingFeedback.length} deliverables are ready for your review`}</span>

@@ -268,7 +268,7 @@ function LogTimeSheet({ projectId, taskId, onClose, onDone }: { projectId?: stri
         </div>
         <Field label={t('What you did (optional)')}><input className="field" value={f.note} onChange={(e) => setF((p) => ({ ...p, note: e.target.value }))} maxLength={2000} /></Field>
         <label className="flex items-center gap-3 text-[14px]">
-          <input type="checkbox" className="h-4 w-4 accent-[#DCA733]" checked={f.billable} onChange={(e) => setF((p) => ({ ...p, billable: e.target.checked }))} />
+          <input type="checkbox" className="h-4 w-4 accent-[var(--gold-fill)]" checked={f.billable} onChange={(e) => setF((p) => ({ ...p, billable: e.target.checked }))} />
           {t('Billable to the client')}
         </label>
         <button className="btn btn-gold self-start" disabled={busy || !ok}>{t('Log time')}</button>
@@ -298,7 +298,7 @@ function EditTimeSheet({ entry, onClose, onDone }: { entry: TimeEntry; onClose: 
         </div>
         <Field label={t('What you did (optional)')}><input className="field" value={f.note} onChange={(e) => setF((p) => ({ ...p, note: e.target.value }))} maxLength={2000} /></Field>
         <label className="flex items-center gap-3 text-[14px]">
-          <input type="checkbox" className="h-4 w-4 accent-[#DCA733]" checked={f.billable} onChange={(e) => setF((p) => ({ ...p, billable: e.target.checked }))} />
+          <input type="checkbox" className="h-4 w-4 accent-[var(--gold-fill)]" checked={f.billable} onChange={(e) => setF((p) => ({ ...p, billable: e.target.checked }))} />
           {t('Billable to the client')}
         </label>
         <button className="btn btn-gold self-start" disabled={busy || !minutes || minutes > 1440}>{t('Save')}</button>

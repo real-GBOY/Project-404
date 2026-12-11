@@ -307,8 +307,8 @@ function BillTimeSheet({ invoice, onClose, onDone }: { invoice: InvoiceDetail; o
           <ul className="flex max-h-[46vh] flex-col overflow-y-auto rounded-[8px] border border-[var(--line)]">
             {data.map((e) => (
               <li key={e.id} className="border-b border-[var(--line)] last:border-0">
-                <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-[rgba(244,241,232,.03)]">
-                  <input type="checkbox" className="h-4 w-4 accent-[#DCA733]" checked={chosen.has(e.id)} onChange={() => toggle(e.id)} />
+                <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-cream/[.03]">
+                  <input type="checkbox" className="h-4 w-4 accent-[var(--gold-fill)]" checked={chosen.has(e.id)} onChange={() => toggle(e.id)} />
                   <span className="w-[64px] shrink-0 font-mono text-[13px]">{fmtMinutes(e.minutes)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px]">{e.taskTitle ?? e.projectName}{e.note ? ` · ${e.note}` : ''}</span>

@@ -100,7 +100,7 @@ export function CountUp({ value, className = '', pad = 0, suffix = '' }: { value
 /** A bar that draws itself from zero to `value` percent. */
 export function DrawBar({ value, className = '', tone = 'bg-gold' }: { value: number; className?: string; tone?: string }) {
   return (
-    <div className={`h-[4px] w-full overflow-hidden rounded-full bg-[rgba(244,241,232,.08)] ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+    <div className={`h-[4px] w-full overflow-hidden rounded-full bg-cream/[.08] ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <motion.div className={`h-full origin-left rounded-full ${tone}`} initial={{ scaleX: 0 }} animate={{ scaleX: value / 100 }} transition={{ duration: 1.1, ease: EASE, delay: 0.15 }} />
     </div>
   );
@@ -113,7 +113,7 @@ export function ProgressRing({ value, size = 76, stroke = 5, label }: { value: n
   return (
     <span className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(244,241,232,.1)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--c-cream) / .1)" strokeWidth={stroke} />
         <motion.circle
           cx={size / 2}
           cy={size / 2}
@@ -188,8 +188,8 @@ export function SpinningBadge({ text, size = 170 }: { text: string; size?: numbe
           <defs>
             <path id="ws-badge" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0" />
           </defs>
-          <circle cx="100" cy="100" r="96" fill="none" stroke="rgba(244,241,232,.18)" strokeWidth="1" />
-          <text fontFamily="Geist Mono, monospace" fontSize="13" fontWeight="500" fill="#f4f1e8">
+          <circle cx="100" cy="100" r="96" fill="none" stroke="rgb(var(--c-cream) / .18)" strokeWidth="1" />
+          <text fontFamily="Geist Mono, monospace" fontSize="13" fontWeight="500" fill="rgb(var(--c-cream))">
             <textPath href="#ws-badge" textLength="486" lengthAdjust="spacing">
               {text}
             </textPath>

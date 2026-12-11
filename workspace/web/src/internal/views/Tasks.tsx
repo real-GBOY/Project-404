@@ -82,7 +82,7 @@ function TaskRow({ t, showProject }: { t: TaskSummary; showProject: boolean }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-medium">{t.title}</span>
           <span className="block truncate text-[12.5px] text-muted">
-            {showProject && `${t.projectName} · `}{t.assigneeName ?? 'Unassigned'}{t.dueOn && <> · <span className={late ? 'text-[#f08a6c]' : ''}>due {shortDate(t.dueOn)}{late && ' (late)'}</span></>}
+            {showProject && `${t.projectName} · `}{t.assigneeName ?? 'Unassigned'}{t.dueOn && <> · <span className={late ? 'text-danger' : ''}>due {shortDate(t.dueOn)}{late && ' (late)'}</span></>}
           </span>
         </span>
         {(t.priority === 'high' || t.priority === 'urgent') && <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-gold">{PRIORITY_LABEL[t.priority]}</span>}
@@ -189,7 +189,7 @@ export function TaskPage({ id }: { id: string }) {
                   ['Deadline', t.dueOn ? shortDate(t.dueOn) : '—'],
                   ['Created by', t.createdByName],
                 ].map(([k, v]) => (
-                  <div key={k}><dt className="lab !text-[10px]">{k}</dt><dd className={`mt-1 text-[14px] ${k === 'Deadline' && isOpen(t.status) && overdue(t.dueOn) ? 'text-[#f08a6c]' : ''}`}>{v}</dd></div>
+                  <div key={k}><dt className="lab !text-[10px]">{k}</dt><dd className={`mt-1 text-[14px] ${k === 'Deadline' && isOpen(t.status) && overdue(t.dueOn) ? 'text-danger' : ''}`}>{v}</dd></div>
                 ))}
               </dl>
             </Panel>
@@ -205,7 +205,7 @@ export function TaskPage({ id }: { id: string }) {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-2 text-[13px]">
                           <span className="font-medium">{c.authorName}</span>
-                          {c.kind !== 'comment' && <span className={`font-mono text-[10.5px] uppercase tracking-[0.08em] ${c.kind === 'revision_request' ? 'text-[#f08a6c]' : 'text-gold'}`}>{KIND_LABEL[c.kind]}</span>}
+                          {c.kind !== 'comment' && <span className={`font-mono text-[10.5px] uppercase tracking-[0.08em] ${c.kind === 'revision_request' ? 'text-danger' : 'text-gold'}`}>{KIND_LABEL[c.kind]}</span>}
                           <span className="text-muted">{ago(c.createdAt)}</span>
                         </div>
                         {c.body && <p className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.6] text-copy">{c.body}</p>}

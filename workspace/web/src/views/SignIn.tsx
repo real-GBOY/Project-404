@@ -4,6 +4,7 @@ import { SpinningBadge, TitleReveal } from '../components/motion/Motion';
 import { useAuth } from '../lib/auth';
 import { login as probe } from '../lib/api';
 import LangToggle from '../components/LangToggle';
+import ThemeToggle from '../components/ThemeToggle';
 
 type TestAccount = { label: string; email: string; password: string; note: string; org?: string };
 
@@ -46,7 +47,7 @@ export default function SignIn() {
 
   return (
     <main className="grid min-h-screen place-items-center px-5 py-12">
-      <LangToggle className="fixed end-4 top-4 z-40" />
+      <span className="fixed end-4 top-4 z-40 flex items-center gap-1"><ThemeToggle /><LangToggle /></span>
       <div className="w-full max-w-[420px]">
         <div className="mb-8 flex items-center justify-between gap-6">
           <div className="flex flex-col gap-5">

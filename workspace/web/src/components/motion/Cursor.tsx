@@ -90,7 +90,7 @@ export default function Cursor() {
     <div
       ref={ring}
       aria-hidden="true"
-      className="pointer-events-none fixed left-0 top-0 z-[150] hidden h-[22px] w-[22px] items-center justify-center rounded-full border border-[rgba(220,167,51,.55)] opacity-0 [@media(hover:hover)_and_(pointer:fine)]:flex"
+      className="pointer-events-none fixed left-0 top-0 z-[150] hidden h-[22px] w-[22px] items-center justify-center rounded-full border border-gold/[.55] opacity-0 [@media(hover:hover)_and_(pointer:fine)]:flex"
     >
       <span ref={label} className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#141414] opacity-0" />
     </div>

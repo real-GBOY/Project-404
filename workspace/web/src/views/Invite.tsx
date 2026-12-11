@@ -5,6 +5,7 @@ import { api, ApiError, logout } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { shortDate } from '../internal/kit';
 import LangToggle from '../components/LangToggle';
+import ThemeToggle from '../components/ThemeToggle';
 
 type Described = { email: string; name: string; organizationName: string; role: string; expiresAt: string };
 
@@ -50,7 +51,7 @@ export default function Invite({ token }: { token: string }) {
 
   return (
     <main className="grid min-h-screen place-items-center px-5 py-12">
-      <LangToggle className="fixed end-4 top-4 z-40" />
+      <span className="fixed end-4 top-4 z-40 flex items-center gap-1"><ThemeToggle /><LangToggle /></span>
       <div className="w-full max-w-[440px]">
         <span className="mb-6 flex items-center gap-3 text-gold">
           <AuricMark size={28} />
